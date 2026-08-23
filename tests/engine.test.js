@@ -49,6 +49,20 @@ export function runEngineTests() {
     expect(out[2][0]).toBeCloseTo(1);
   });
 
+  test("getProbabilities: correctly calculates |c_i|^2", () => {
+    const state = {
+      real: new Float64Array([SQRT2_INV, 0, 0, SQRT2_INV]),
+      imag: new Float64Array([0, 0, 0, 0]),
+      size: 4,
+    };
+    const probs = QuantumMath.getProbabilities(state);
+    expect(probs.length).toBe(4);
+    expect(probs[0]).toBeCloseTo(0.5);
+    expect(probs[1]).toBeCloseTo(0);
+    expect(probs[2]).toBeCloseTo(0);
+    expect(probs[3]).toBeCloseTo(0.5);
+  });
+
   console.log("\n§ Known Quantum Circuits");
 
   test("Bell Φ⁺: (|00⟩+|11⟩)/√2", () => {

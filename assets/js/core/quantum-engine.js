@@ -4,7 +4,6 @@
 
 import { QuantumGates } from "./quantum-gates.js";
 import { QuantumMath } from "./quantum-math.js";
-import { AnalyzerMath } from "../tools/state-analyzer/analyzer-math.js";
 
 export const QuantumEngine = (() => {
   "use strict";
@@ -82,7 +81,7 @@ export const QuantumEngine = (() => {
 
     return {
       state,
-      probabilities: AnalyzerMath.getProbabilities(state),
+      probabilities: QuantumMath.getProbabilities(state),
       measurements,
       cbits,
     };

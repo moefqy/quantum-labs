@@ -514,6 +514,17 @@ function decomposeUnitary2x2(matrix) {
   return { theta, phi, lambda, alpha };
 }
 
+  // Calculates the probability of measuring each basis state.
+  // state - The full state vector { real, imag, size }
+  // Returns a Float64Array of probabilities for each basis state.
+  function getProbabilities(state) {
+    const probs = new Float64Array(state.size);
+    for (let i = 0; i < state.size; i++) {
+      probs[i] = state.real[i] * state.real[i] + state.imag[i] * state.imag[i];
+    }
+    return probs;
+  }
+
   return {
     apply2x2Matrix,
     applyCNOT,
@@ -525,6 +536,7 @@ function decomposeUnitary2x2(matrix) {
     applyToffoli,
     applyMCX,
     measure,
+    getProbabilities,
     tensorProduct2x2,
     multiplyMatrixVector,
     isUnitary2x2,
@@ -533,3 +545,4 @@ function decomposeUnitary2x2(matrix) {
     decomposeUnitary2x2,
   };
 })();
+
