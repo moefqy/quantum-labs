@@ -1,7 +1,6 @@
 // QUANTUM LABS — Examples
 // Controller logic for the Examples page.
 
-import { AppState } from "../core/app-state.js";
 import { GateMath } from "../core/math-renderer.js";
 import { Icons } from "../ui/ui-icons.js";
 import { UI } from "../ui/ui-helpers.js";
@@ -538,13 +537,12 @@ export const ExamplesPage = (() => {
           if (!circuit) {
             return;
           }
-          const result = CircuitModel.loadFromUrlParams(circuit.url);
+          const query = circuit.url.startsWith("?")
+            ? circuit.url
+            : `?${circuit.url}`;
           closeModal();
-          Router.navigate("/simulator");
-          setTimeout(() => {
-            SimulatorPage.openTool("circuit-builder");
-            AppState.restoreFromResult(result);
-          }, 400);
+          window.history.replaceState({}, "", `/simulator${query}`);
+          restoreFromUrl();
         });
       });
 
