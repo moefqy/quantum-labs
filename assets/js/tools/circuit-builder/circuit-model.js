@@ -333,7 +333,7 @@ export const CircuitModel = (() => {
               const subProcessed = new Set();
               for (let subQ = 0; subQ < subSteps[subS].length; subQ++) {
                 const slot = subSteps[subS][subQ];
-                if (!slot || subProcessed.has(subQ)) {
+                if (!slot || slot.role === "wire" || subProcessed.has(subQ)) {
                   continue;
                 }
                 
