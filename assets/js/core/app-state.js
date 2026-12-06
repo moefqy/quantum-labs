@@ -35,7 +35,7 @@ export const AppState = (() => {
     if (shotsSlider) {
       shotsSlider.value = _shots;
     }
-    if (shotsInput) {
+    if (shotsInput && document.activeElement !== shotsInput) {
       shotsInput.value = _shots;
     }
   }

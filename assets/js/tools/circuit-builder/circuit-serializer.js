@@ -188,13 +188,24 @@ export const CircuitSerializer = (() => {
           }
         }
 
-        // Controls are all elements except the target
-        for (let i = 0; i < op.qubits.length - 1; i++) {
-          stepsData[op.step][op.qubits[i]] = { gate: op.gate, role: "control", linkedQubits: [...op.qubits], param: op.param };
+        // Assign roles: CSWAP has 1 control (index 0) and 2 swap targets (indices 1..n-1);
+        // other multi-qubit gates use indices 0..n-2 as controls and the last element as target.
+        for (let i = 0; i < op.qubits.length; i++) {
+          const role =
+            op.gate === "CSWAP"
+              ? i === 0
+                ? "control"
+                : "target"
+              : i === op.qubits.length - 1
+                ? "target"
+                : "control";
+          stepsData[op.step][op.qubits[i]] = {
+            gate: op.gate,
+            role,
+            linkedQubits: [...op.qubits],
+            param: op.param,
+          };
         }
-
-        // Target is the last element in linkedQubits
-        stepsData[op.step][op.qubits[op.qubits.length - 1]] = { gate: op.gate, role: "target", linkedQubits: [...op.qubits], param: op.param };
       }
     }
     return stepsData;

@@ -101,6 +101,14 @@ export const App = (() => {
     // Wire URL sync to circuit render events
     EventBus.on("circuit:rendered", syncUrl);
 
+    // Reset step playback cursor and visual highlight whenever results are cleared
+    EventBus.on("simulation:clear", () => {
+      playbackStep = null;
+      document
+        .querySelectorAll(".step-active")
+        .forEach((el) => el.classList.remove("step-active"));
+    });
+
     // Delegate to focused modules
     bindKeyboard(runSimulation);
 
@@ -231,7 +239,7 @@ export const App = (() => {
 
       // Filter by playback step if active
       if (playbackStep !== null) {
-        ops = ops.filter((op) => op.step <= playbackStep);
+        ops = ops.filter((op) => Math.floor(op.step) <= playbackStep);
         document
           .querySelectorAll(".step-active")
           .forEach((el) => el.classList.remove("step-active"));

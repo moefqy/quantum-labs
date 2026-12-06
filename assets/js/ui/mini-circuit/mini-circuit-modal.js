@@ -13,8 +13,9 @@ import { App } from "../../app.js";
 // Ensure this matches the available gates in the builder
 export const CUSTOM_GATE_PALETTE_GATES = [
   "H", "X", "Y", "Z", "S", "Sdg", "T", "Tdg", "Rx", "Ry", "Rz",
-  "CNOT", "CY", "CZ", "CH", "CRx", "CRy", "CRz", "SWAP",
-  "Toffoli", "CSWAP", "MCX"
+  "U", "U_mat",
+  "CNOT", "CY", "CZ", "CP", "SWAP",
+  "Toffoli", "CSWAP", "MCX",
 ];
 
 export const MiniCircuitModal = (() => {
@@ -58,7 +59,7 @@ export const MiniCircuitModal = (() => {
   }
 
   // Render the component into the DOM
-  function renderPalette() {
+  function renderPalette(numQubits) {
     const paletteEl = document.getElementById("mini-circuit-palette");
     let allGatesHtml = "";
     
@@ -67,7 +68,12 @@ export const MiniCircuitModal = (() => {
       if (!g || !g.palette) {
         return;
       }
-      allGatesHtml += `<button class="ql-gate-btn et-palette-btn ${g.type === "multi" ? "et-multi" : ""}" data-gate="${id}"${g.palette.desc ? ` data-desc="${g.palette.desc}"` : ""}>
+      const needsMoreQubits =
+        (typeof g.targets === "number" && g.targets > numQubits) ||
+        (g.targets === "variable" && numQubits < 2);
+      const disabledClass = needsMoreQubits ? " disabled" : "";
+      const disabledAttr = needsMoreQubits ? " disabled data-disabled=\"true\"" : "";
+      allGatesHtml += `<button class="ql-gate-btn et-palette-btn ${g.type === "multi" ? "et-multi" : ""}${disabledClass}" data-gate="${id}"${g.palette.desc ? ` data-desc="${g.palette.desc}"` : ""}${disabledAttr}>
                   <span class="ql-gate-sym">${GateMath?.toHTML(g.palette.label) || id}</span>
                 </button>`;
     });
@@ -121,12 +127,15 @@ export const MiniCircuitModal = (() => {
       // Setup UI
       nameInput.value = initialName || "";
       customLabel.innerHTML = GateMath.toHTML("\\mathbf{f}(x)") + (isNew ? " Custom Gate Creation" : " Edit Custom Gate");
-      renderPalette();
+      renderPalette(numQubits);
       App.bindTooltips();
       modalEl.classList.add("open");
 
       // Render the component into the DOM
       const renderGrid = () => {
+        if (!miniEditor) {
+          return;
+        }
         MiniCircuitRenderer.render(gridEl, { numQubits, steps: stepsData, pendingMulti: miniEditor.getPending ? miniEditor.getPending() : null }, miniEditor);
         const addBtn = gridEl.querySelector(".add-step-btn");
         if (addBtn) {
@@ -155,20 +164,42 @@ export const MiniCircuitModal = (() => {
       };
 
       const showParamPopover = (step, qubit, gate, referenceEl, isNew) => {
-        const slot = stepsData[step][qubit];
+        const slot = stepsData[step]?.[qubit];
         const currentParam = slot?.param || null;
         
         ParamPopover.show(
           gate,
           referenceEl,
           (newParam) => {
-            stepsData[step][qubit].param = newParam;
+            if (!miniEditor) {
+              return;
+            }
+            const liveSlot = stepsData[step]?.[qubit];
+            if (!liveSlot) {
+              return;
+            }
+            if (liveSlot.linkedQubits && liveSlot.linkedQubits.length > 1) {
+              const key = liveSlot.linkedQubits.join(",");
+              const minP = Math.min(...liveSlot.linkedQubits);
+              const maxP = Math.max(...liveSlot.linkedQubits);
+              for (let i = minP; i <= maxP; i++) {
+                const c = stepsData[step][i];
+                if (c && c.linkedQubits && c.linkedQubits.join(",") === key) {
+                  c.param = newParam;
+                }
+              }
+            } else {
+              liveSlot.param = newParam;
+            }
             renderGrid();
           },
           currentParam,
           () => {
+            if (!miniEditor) {
+              return;
+            }
             if (isNew) {
-              stepsData[step][qubit] = null;
+              clearMiniGate(step, qubit);
               renderGrid();
             }
           }
@@ -213,17 +244,25 @@ export const MiniCircuitModal = (() => {
                 stepsData[s][i] = { gate: g, role: "wire", linkedQubits: [...q] };
               }
             }
-            for (let i = 0; i < q.length - 1; i++) {
-              stepsData[s][q[i]] = { gate: g, role: "control", linkedQubits: [...q] };
+            for (let i = 0; i < q.length; i++) {
+              const role =
+                g === "CSWAP"
+                  ? i === 0
+                    ? "control"
+                    : "target"
+                  : i === q.length - 1
+                    ? "target"
+                    : "control";
+              stepsData[s][q[i]] = { gate: g, role, linkedQubits: [...q] };
             }
-            stepsData[s][q[q.length - 1]] = { gate: g, role: "target", linkedQubits: [...q] };
           }
           renderGrid();
 
-          if (info && info.param && q.length === 1) {
-            const slotEl = gridEl.querySelector(`.ql-placed-gate[data-step="${s}"][data-qubit="${q[0]}"]`);
+          if (info && info.param) {
+            const anchorQubit = q[q.length - 1];
+            const slotEl = gridEl.querySelector(`.ql-placed-gate[data-step="${s}"][data-qubit="${anchorQubit}"]`);
             if (slotEl) {
-              showParamPopover(s, q[0], g, slotEl, true);
+              showParamPopover(s, anchorQubit, g, slotEl, true);
             }
           }
         },
@@ -274,10 +313,17 @@ export const MiniCircuitModal = (() => {
                 stepsData[newStep][i] = { gate: g, role: "wire", linkedQubits: [...q], param: savedParam };
               }
             }
-            for (let i = 0; i < q.length - 1; i++) {
-              stepsData[newStep][q[i]] = { gate: g, role: "control", linkedQubits: [...q], param: savedParam };
+            for (let i = 0; i < q.length; i++) {
+              const role =
+                g === "CSWAP"
+                  ? i === 0
+                    ? "control"
+                    : "target"
+                  : i === q.length - 1
+                    ? "target"
+                    : "control";
+              stepsData[newStep][q[i]] = { gate: g, role, linkedQubits: [...q], param: savedParam };
             }
-            stepsData[newStep][q[q.length - 1]] = { gate: g, role: "target", linkedQubits: [...q], param: savedParam };
           }
           renderGrid();
         },
@@ -288,6 +334,7 @@ export const MiniCircuitModal = (() => {
 
       // Handlers
       const cleanup = (result) => {
+        ParamPopover.close();
         modalEl.classList.remove("open");
         
         btnOk.replaceWith(btnOk.cloneNode(true));

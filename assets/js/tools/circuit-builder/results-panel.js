@@ -98,6 +98,9 @@ export const ResultsPanel = (() => {
 
   // Renders the qubit filter pills (All, q0, q1) for viewing reduced state representations.
   function renderFilterUI(numQubits) {
+    if (activeFilter !== "all" && (activeFilter < 0 || activeFilter >= numQubits)) {
+      activeFilter = "all";
+    }
     const container = document.getElementById("results-filter-container");
     if (!container) {
       return;
@@ -146,6 +149,9 @@ export const ResultsPanel = (() => {
 
     const { state } = result;
     const n = state.numQubits;
+    if (activeFilter !== "all" && (activeFilter < 0 || activeFilter >= n)) {
+      activeFilter = "all";
+    }
     container.innerHTML = "";
 
     let displayStates = [];
@@ -218,6 +224,9 @@ export const ResultsPanel = (() => {
 
     const { state, probabilities } = result;
     const n = state.numQubits;
+    if (activeFilter !== "all" && (activeFilter < 0 || activeFilter >= n)) {
+      activeFilter = "all";
+    }
     container.innerHTML = "";
 
     let displayProbs = [];

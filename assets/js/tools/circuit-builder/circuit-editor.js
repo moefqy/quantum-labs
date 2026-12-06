@@ -203,6 +203,15 @@ export const CircuitEditor = (() => {
     }
 
     let ignoreNextDelete = false;
+    let ignoreDeleteTimer = null;
+
+    const suppressNextDelete = () => {
+      ignoreNextDelete = true;
+      clearTimeout(ignoreDeleteTimer);
+      ignoreDeleteTimer = setTimeout(() => {
+        ignoreNextDelete = false;
+      }, 400);
+    };
 
     // SLOT BINDINGS (must be called after every re-render)
     // Click → place gate. Double-click / right-click → delete.
@@ -214,10 +223,6 @@ export const CircuitEditor = (() => {
       gridContainer.querySelectorAll(".ql-drop-zone").forEach((slot) => {
         // Click — place gate or complete multi-gate
         const onClick = (e) => {
-          if (Date.now() - lastSlotClickTime < 250) {
-            return;
-          }
-          
           // If clicking on a placed gate, don't intercept (let gate handlers work)
           if (e.target.closest(".ql-placed-gate") && !pending) {
             return;
@@ -228,9 +233,23 @@ export const CircuitEditor = (() => {
             return;
           }
 
-          lastSlotClickTime = Date.now();
           const step = parseInt(slot.dataset.step);
           const qubit = parseInt(slot.dataset.qubit);
+
+          // Allow the 2nd click of a double-click finishing a variable (MCX) or span (f(x)) gate
+          const isFinishingPending =
+            pending &&
+            pending.step === step &&
+            ((pending.needed === "variable" &&
+              pending.qubits.length >= 2 &&
+              pending.qubits[pending.qubits.length - 1] === qubit) ||
+              pending.needed === "span");
+
+          if (!isFinishingPending && Date.now() - lastSlotClickTime < 250) {
+            return;
+          }
+
+          lastSlotClickTime = Date.now();
           resolveGatePlacement(step, qubit, gateToPlace);
         };
         slot.addEventListener("click", onClick);
@@ -462,10 +481,7 @@ export const CircuitEditor = (() => {
             // Finish
             const finishedQubits = [...pending.qubits];
             clearPending();
-            ignoreNextDelete = true;
-            setTimeout(() => {
-              ignoreNextDelete = false;
-            }, 100);
+            suppressNextDelete();
             onPlace(step, gate, finishedQubits, null);
             return;
           }
@@ -476,13 +492,20 @@ export const CircuitEditor = (() => {
           const startQ = pending.qubits[0];
           const minQ = Math.min(startQ, qubit);
           const maxQ = Math.max(startQ, qubit);
-          
+
+          // Validate every wire in the span before clearing pending or opening modals
           const finishedQubits = [];
           for (let q = minQ; q <= maxQ; q++) {
+            if (onBeforePlace && !onBeforePlace(step, q, gate, pending.qubits)) {
+              return;
+            }
             finishedQubits.push(q);
           }
-          
+
           clearPending();
+          if (qubit === startQ) {
+            suppressNextDelete();
+          }
           onPlace(step, gate, finishedQubits, null);
           return;
         }
@@ -618,6 +641,8 @@ export const CircuitEditor = (() => {
       bindSlots,
       clearPending,
       clearSelectedGate,
+      getPending: () => pending,
+      isIgnoringDelete: () => ignoreNextDelete,
       destroy,
     };
   }

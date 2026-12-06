@@ -73,6 +73,16 @@ export const CircuitModel = (() => {
     return true;
   }
 
+  // Revert the most recent history snapshot without pushing to redoStack
+  // (used when canceling a newly placed parametric gate before committing).
+  function revertLast() {
+    if (undoStack.length === 0) {
+      return false;
+    }
+    restoreState(undoStack.pop());
+    return true;
+  }
+
   // Clear any existing gate (and its linked qubits) at a grid cell
   function clearCellAt(step, wire) {
     const existing = grid[step]?.[wire];
@@ -91,7 +101,7 @@ export const CircuitModel = (() => {
   }
 
   // Place a gate
-  function placeGate(step, qubit, gateName, param = null) {
+  function placeGate(step, qubit, gateName, param = null, recordHistory = true) {
     if (step < 0 || qubit < 0 || qubit >= numQubits + numCbits) {
       return false;
     }
@@ -106,7 +116,9 @@ export const CircuitModel = (() => {
       return false;
     }
 
-    saveState();
+    if (recordHistory) {
+      saveState();
+    }
 
     // Ensure enough steps
     while (step >= numSteps) addStep();
@@ -123,7 +135,7 @@ export const CircuitModel = (() => {
   }
 
   // Place a multi-qubit gate
-  function placeMultiGate(step, qubits, gateName) {
+  function placeMultiGate(step, qubits, gateName, recordHistory = true) {
     const info = QuantumGates.get(gateName);
     if (!info || info.type !== "multi") {
       return false;
@@ -148,7 +160,9 @@ export const CircuitModel = (() => {
       }
     }
 
-    saveState();
+    if (recordHistory) {
+      saveState();
+    }
 
     while (step >= numSteps) addStep();
 
@@ -158,11 +172,19 @@ export const CircuitModel = (() => {
 
     // Place on all involved qubits
     for (let i = 0; i < qubits.length; i++) {
+      const role =
+        gateName === "CSWAP"
+          ? i === 0
+            ? "control"
+            : "target"
+          : i === qubits.length - 1
+            ? "target"
+            : "control";
       grid[step][qubits[i]] = {
         gate: gateName,
         param: null,
         linkedQubits: [...qubits],
-        role: i === qubits.length - 1 ? "target" : "control",
+        role,
         roleIndex: i,
       };
     }
@@ -171,7 +193,7 @@ export const CircuitModel = (() => {
   }
 
   // Remove a gate
-  function removeGate(step, qubit) {
+  function removeGate(step, qubit, recordHistory = true) {
     if (step < 0 ||
     step >= numSteps ||
     qubit < 0 ||
@@ -183,7 +205,9 @@ export const CircuitModel = (() => {
       return false;
     }
 
-    saveState();
+    if (recordHistory) {
+      saveState();
+    }
 
     // Remove all linked qubits for multi-gate
     if (cell.linkedQubits && cell.linkedQubits.length > 1) {
@@ -198,12 +222,14 @@ export const CircuitModel = (() => {
   }
 
   // Update gate parameter
-  function updateParam(step, qubit, param) {
+  function updateParam(step, qubit, param, recordHistory = true) {
     const cell = grid[step]?.[qubit];
     if (!cell) {
       return false;
     }
-    saveState();
+    if (recordHistory) {
+      saveState();
+    }
     if (cell.linkedQubits) {
       for (const lq of cell.linkedQubits) {
         if (grid[step][lq]) {
@@ -393,7 +419,7 @@ export const CircuitModel = (() => {
                     qubits: slot.linkedQubits.map(q => minQ + q),
                     param: subParam,
                     rawParam: rawSubParam,
-                    step: s + (subS / 100)
+                    step: s
                   });
                 }
               }
@@ -761,6 +787,7 @@ export const CircuitModel = (() => {
     clear,
     undo,
     redo,
+    revertLast,
     placeGate,
     placeMultiGate,
     removeGate,

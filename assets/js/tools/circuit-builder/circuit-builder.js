@@ -28,6 +28,7 @@ class CircuitBuilder extends UIComponent {
   constructor() {
     super();
     this.editor = null;
+    this._closeContextMenu = null;
 
     // Pre-bind methods so addEventListener ignores duplicates
     this.handleGateClick = this.handleGateClick.bind(this);
@@ -325,15 +326,15 @@ class CircuitBuilder extends UIComponent {
         
         const info = QuantumGates.get(gateData.gate);
         
-        CircuitModel.removeGate(oldStep, oldQubit); // handles removing all linked qubits
+        CircuitModel.removeGate(oldStep, oldQubit, true); // single undo snapshot for the entire move
         if (info && info.type === "multi") {
-          CircuitModel.placeMultiGate(newStep, newQubits, gateData.gate);
+          CircuitModel.placeMultiGate(newStep, newQubits, gateData.gate, false);
         } else {
-          CircuitModel.placeGate(newStep, newQubits[0], gateData.gate);
+          CircuitModel.placeGate(newStep, newQubits[0], gateData.gate, null, false);
         }
         
         if (gateData.param) {
-          CircuitModel.updateParam(newStep, newQubits[0], gateData.param);
+          CircuitModel.updateParam(newStep, newQubits[0], gateData.param, false);
         }
         
         CircuitRenderer.render();
@@ -392,8 +393,13 @@ class CircuitBuilder extends UIComponent {
             });
             
             if (result) {
-              CircuitModel.placeMultiGate(step, qubits, gate);
-              CircuitModel.updateParam(step, qubits[0], JSON.stringify({ name: result.name, steps: result.steps }));
+              CircuitModel.placeMultiGate(step, qubits, gate, true);
+              CircuitModel.updateParam(
+                step,
+                qubits[0],
+                JSON.stringify({ name: result.name, steps: result.steps }),
+                false,
+              );
               CircuitRenderer.render();
             } else {
               // User canceled, do not place the gate.
@@ -457,6 +463,12 @@ class CircuitBuilder extends UIComponent {
     if (!el) {
       return;
     }
+
+    // Clean up any previously bound context-menu listeners before opening a new one
+    if (this._closeContextMenu) {
+      this._closeContextMenu();
+    }
+
     const step = parseInt(el.dataset.step);
     const qubit = parseInt(el.dataset.qubit);
     const cell = CircuitModel.getCell(step, qubit);
@@ -467,6 +479,16 @@ class CircuitBuilder extends UIComponent {
     const editParamItem = menu.querySelector('[data-action="edit-param"]');
     const info = QuantumGates.get(cell?.gate);
     editParamItem.style.display = info?.param ? "" : "none";
+
+    const cleanupMenu = () => {
+      menu.classList.remove("show");
+      menu.removeEventListener("click", handleAction);
+      document.removeEventListener("click", closeMenu);
+      if (this._closeContextMenu === cleanupMenu) {
+        this._closeContextMenu = null;
+      }
+    };
+
     const handleAction = (actionE) => {
       const action =
         actionE.target.closest(".context-menu-item")?.dataset.action;
@@ -505,17 +527,18 @@ class CircuitBuilder extends UIComponent {
           this.showParamPopover(step, qubit, cell.gate, slot || el, false);
         }
       }
-      menu.classList.remove("show");
-      menu.removeEventListener("click", handleAction);
+      cleanupMenu();
     };
-    menu.addEventListener("click", handleAction);
-    const closeMenu = (e) => {
-      if (!menu.contains(e.target)) {
-        menu.classList.remove("show");
-        document.removeEventListener("click", closeMenu);
+
+    const closeMenu = (clickE) => {
+      if (!menu.contains(clickE.target)) {
+        cleanupMenu();
       }
     };
+
+    menu.addEventListener("click", handleAction);
     document.addEventListener("click", closeMenu);
+    this._closeContextMenu = cleanupMenu;
   }
 
   // Handle gate click (selection highlight)
@@ -599,7 +622,10 @@ class CircuitBuilder extends UIComponent {
 
   // Handle gate double-click (delete)
   handleGateDoubleClick(e) {
-    if (document.querySelector(".editor-pending")) {
+    if (
+      document.querySelector(".editor-pending") ||
+      this.editor?.isIgnoringDelete?.()
+    ) {
       return;
     }
     const el = e.target.closest(".placed-gate");
@@ -623,13 +649,14 @@ class CircuitBuilder extends UIComponent {
       gate,
       referenceEl,
       (newParam) => {
-        CircuitModel.updateParam(step, qubit, newParam);
+        // For newly placed gates, placeGate/placeMultiGate already pushed one undo snapshot
+        CircuitModel.updateParam(step, qubit, newParam, !isNew);
         CircuitRenderer.render();
       },
       currentParam,
       () => {
         if (isNew) {
-          CircuitModel.removeGate(step, qubit);
+          CircuitModel.revertLast();
           CircuitRenderer.render();
         }
       }

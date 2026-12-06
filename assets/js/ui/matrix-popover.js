@@ -7,6 +7,14 @@ import { QuantumMath } from "../core/quantum-math.js";
 export const MatrixPopover = (() => {
   "use strict";
 
+  let activeCleanup = null;
+
+  function close() {
+    if (activeCleanup) {
+      activeCleanup();
+    }
+  }
+
   // Parses a mathematical expression string into a complex number [real, imag].
   function parseComplexExpr(expr) {
     if (typeof expr !== "string") {
@@ -42,11 +50,30 @@ export const MatrixPopover = (() => {
 
       if (/[0-9.]/.test(ch)) {
         let numStr = "";
+        let dotCount = 0;
         while (pos < n && /[0-9.]/.test(s[pos])) {
+          if (s[pos] === ".") dotCount++;
           numStr += s[pos++];
         }
+        if (dotCount > 1 || numStr === ".") return null;
+        // Support scientific notation (e.g. 1e-5, 2.5E+3) without breaking Euler's constant (e^(i*pi), 2e)
+        if (pos < n && (s[pos] === "e" || s[pos] === "E")) {
+          let expPos = pos + 1;
+          if (expPos < n && (s[expPos] === "+" || s[expPos] === "-")) {
+            expPos++;
+          }
+          if (expPos < n && /[0-9]/.test(s[expPos])) {
+            numStr += s[pos++];
+            if (s[pos] === "+" || s[pos] === "-") {
+              numStr += s[pos++];
+            }
+            while (pos < n && /[0-9]/.test(s[pos])) {
+              numStr += s[pos++];
+            }
+          }
+        }
         const num = parseFloat(numStr);
-        if (isNaN(num)) return null;
+        if (isNaN(num) || !Number.isFinite(num)) return null;
         tokens.push({ type: "NUM", value: num });
         continue;
       }
@@ -263,9 +290,57 @@ export const MatrixPopover = (() => {
 
     const result = parseAddSub();
     if (!result || tIdx !== normalized.length) return null;
+    if (!Number.isFinite(result[0]) || !Number.isFinite(result[1])) return null;
     const re = Math.abs(result[0]) < 1e-14 ? 0 : result[0];
     const im = Math.abs(result[1]) < 1e-14 ? 0 : result[1];
     return [re, im];
+  }
+
+  // Format complex number as a parseable expression string for input fields
+  function formatComplexExpr(c) {
+    const r = Math.abs(c[0]) < 1e-6 ? 0 : c[0];
+    const i = Math.abs(c[1]) < 1e-6 ? 0 : c[1];
+
+    const invSqrt2 = 1 / Math.SQRT2;
+    const isClose = (a, b) => Math.abs(Math.abs(a) - b) < 1e-4;
+
+    const fmtNum = (num) => {
+      if (Math.abs(num - Math.round(num)) < 1e-5) return String(Math.round(num));
+      if (isClose(num, invSqrt2)) {
+        return num < 0 ? "-1/sqrt(2)" : "1/sqrt(2)";
+      }
+      if (isClose(num, 0.5)) {
+        return num < 0 ? "-1/2" : "1/2";
+      }
+      return parseFloat(num.toFixed(6)).toString();
+    };
+
+    if (i === 0) {
+      return fmtNum(r);
+    }
+    if (r === 0) {
+      if (Math.abs(i - 1) < 1e-5) return "i";
+      if (Math.abs(i + 1) < 1e-5) return "-i";
+      if (isClose(i, invSqrt2)) {
+        return i < 0 ? "-i/sqrt(2)" : "i/sqrt(2)";
+      }
+      return `${fmtNum(i)}*i`;
+    }
+
+    const rStr = fmtNum(r);
+    let iStr = "";
+    if (Math.abs(i - 1) < 1e-5) {
+      iStr = "+ i";
+    } else if (Math.abs(i + 1) < 1e-5) {
+      iStr = "- i";
+    } else if (isClose(i, invSqrt2)) {
+      iStr = i < 0 ? "- i/sqrt(2)" : "+ i/sqrt(2)";
+    } else if (i < 0) {
+      iStr = `- ${fmtNum(-i)}*i`;
+    } else {
+      iStr = `+ ${fmtNum(i)}*i`;
+    }
+    return `${rStr} ${iStr}`;
   }
 
   // Format complex number for LaTeX display
@@ -321,6 +396,7 @@ export const MatrixPopover = (() => {
     currentParam = null,
     onCancelCallback = null
   ) {
+    close();
     const popover = document.getElementById("matrix-popover");
     if (!popover) return;
 
@@ -378,10 +454,10 @@ export const MatrixPopover = (() => {
           if (m10In) m10In.value = p.raw[2] ?? "1";
           if (m11In) m11In.value = p.raw[3] ?? "0";
         } else if (Array.isArray(p.matrix) && p.matrix.length === 4) {
-          if (m00In) m00In.value = formatComplexLatex(p.matrix[0]);
-          if (m01In) m01In.value = formatComplexLatex(p.matrix[1]);
-          if (m10In) m10In.value = formatComplexLatex(p.matrix[2]);
-          if (m11In) m11In.value = formatComplexLatex(p.matrix[3]);
+          if (m00In) m00In.value = formatComplexExpr(p.matrix[0]);
+          if (m01In) m01In.value = formatComplexExpr(p.matrix[1]);
+          if (m10In) m10In.value = formatComplexExpr(p.matrix[2]);
+          if (m11In) m11In.value = formatComplexExpr(p.matrix[3]);
         }
         if (p.method === "qr" || p.method === "polar") {
           currentMethod = p.method;
@@ -548,17 +624,30 @@ export const MatrixPopover = (() => {
       popover.style.top = `${top}px`;
     }
 
+    let bindTimer = null;
+
     const cleanup = () => {
+      clearTimeout(bindTimer);
       popover.classList.remove("show");
-      document.removeEventListener("keydown", handleKeydown);
+      document.removeEventListener("keydown", handleKeydown, true);
       document.removeEventListener("pointerdown", handleOutsideClick);
+      if (okBtn) okBtn.onclick = null;
+      if (cancelBtn) cancelBtn.onclick = null;
+      if (activeCleanup === cleanup) {
+        activeCleanup = null;
+      }
     };
+    activeCleanup = cleanup;
 
     const handleKeydown = (e) => {
       if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
         if (onCancelCallback) onCancelCallback();
         cleanup();
-      } else if (e.key === "Enter" && !e.shiftKey) {
+      } else if (e.key === "Enter" && !e.shiftKey && e.target.tagName !== "BUTTON") {
+        e.preventDefault();
+        e.stopPropagation();
         if (isValid && okBtn) okBtn.click();
       }
     };
@@ -573,8 +662,8 @@ export const MatrixPopover = (() => {
       }
     };
 
-    setTimeout(() => {
-      document.addEventListener("keydown", handleKeydown);
+    bindTimer = setTimeout(() => {
+      document.addEventListener("keydown", handleKeydown, true);
       document.addEventListener("pointerdown", handleOutsideClick);
     }, 50);
 
@@ -617,7 +706,9 @@ export const MatrixPopover = (() => {
 
   return {
     show,
+    close,
     parseComplexExpr,
+    formatComplexExpr,
     formatComplexLatex,
   };
 })();

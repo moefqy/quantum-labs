@@ -7,6 +7,54 @@ import { MatrixPopover } from "./matrix-popover.js";
 export const ParamPopover = (() => {
   "use strict";
 
+  let activeCleanup = null;
+
+  function close() {
+    if (activeCleanup) {
+      activeCleanup();
+    }
+    MatrixPopover.close();
+  }
+
+  function isDegString(val) {
+    return (
+      typeof val === "string" &&
+      (val.includes("°") || val.toLowerCase().includes("deg"))
+    );
+  }
+
+  function positionPopover(popover, referenceEl) {
+    popover.classList.add("show");
+    if (!referenceEl) return;
+    const rect = referenceEl.getBoundingClientRect();
+    const popRect = popover.getBoundingClientRect();
+
+    let top = rect.bottom + 8;
+    if (top + popRect.height > window.innerHeight - 10) {
+      top = rect.top - popRect.height - 8;
+    }
+    if (top + popRect.height > window.innerHeight - 10) {
+      top = window.innerHeight - popRect.height - 10;
+    }
+    if (top < 10) {
+      top = 10;
+    }
+
+    let left = rect.left;
+    if (left + popRect.width > window.innerWidth - 10) {
+      left = rect.right - popRect.width;
+    }
+    if (left + popRect.width > window.innerWidth - 10) {
+      left = window.innerWidth - popRect.width - 10;
+    }
+    if (left < 10) {
+      left = 10;
+    }
+
+    popover.style.top = `${top}px`;
+    popover.style.left = `${left}px`;
+  }
+
   // Initialize param popover
   function init() {
     // Param Slider sync
@@ -38,7 +86,7 @@ export const ParamPopover = (() => {
         const unit =
           document.querySelector(".param-toggle-btn.active")?.dataset.unit ||
           "rad";
-        let str = paramInput.value.replace(/°|deg/g, "").trim().toLowerCase();
+        let str = paramInput.value.replace(/°|deg/gi, "").trim().toLowerCase();
         if (unit === "rad") {
           let sign = 1;
           if (str.startsWith("-")) {
@@ -57,7 +105,11 @@ export const ParamPopover = (() => {
           let v = 0;
           if (str.includes("/")) {
             const pts = str.split("/");
-            v = (parseFloat(pts[0]) || 1) / (parseFloat(pts[1]) || 1);
+            const num = parseFloat(pts[0]);
+            const den = parseFloat(pts[1]);
+            v =
+              (isNaN(num) ? (hasPi ? 1 : 0) : num) /
+              (isNaN(den) || den === 0 ? 1 : den);
           } else {
             v = parseFloat(str);
             if (isNaN(v)) {
@@ -123,43 +175,50 @@ export const ParamPopover = (() => {
 
   // Show single angle param popover
   function showSingleAngle(gate, referenceEl, onOkCallback, currentParam, onCancelCallback) {
+    close();
     const popover = document.getElementById("param-popover");
     const input = document.getElementById("param-input");
     const okBtn = document.getElementById("param-ok");
     const cancelBtn = document.getElementById("param-cancel");
-    const slider = document.getElementById("param-slider");
 
     popover.dataset.gate = gate;
 
-    // Set initial title (trigger active unit button logic to format title correctly)
+    // Match the unit toggle to currentParam when editing an existing gate so radian values
+    // never inherit a stale "deg" selection (and vice versa).
+    const targetUnit = currentParam
+      ? isDegString(currentParam)
+        ? "deg"
+        : "rad"
+      : document.querySelector(".param-toggle-btn.active")?.dataset.unit || "rad";
     const activeUnitBtn =
-      document.querySelector(".param-toggle-btn.active") ||
+      document.querySelector(`.param-toggle-btn[data-unit="${targetUnit}"]`) ||
       document.querySelector(".param-toggle-btn");
     if (activeUnitBtn) {
       activeUnitBtn.click();
     }
 
-    const rect = referenceEl.getBoundingClientRect();
-    popover.style.top = `${rect.bottom + 8}px`;
-    popover.classList.add("show");
-
-    let popLeft = rect.left;
-    if (popLeft + popover.offsetWidth > window.innerWidth - 10) {
-      popLeft = rect.right - popover.offsetWidth;
-    }
-    popover.style.left = `${popLeft}px`;
+    positionPopover(popover, referenceEl);
 
     input.value = currentParam || "";
     // Trigger input event to sync slider
     input.dispatchEvent(new Event("input"));
     input.focus();
 
+    let bindTimer = null;
+
     const cleanup = () => {
+      clearTimeout(bindTimer);
       popover.classList.remove("show");
       okBtn.onclick = null;
       cancelBtn.onclick = null;
       input.onkeydown = null;
+      document.removeEventListener("keydown", handleKeydown, true);
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      if (activeCleanup === cleanup) {
+        activeCleanup = null;
+      }
     };
+    activeCleanup = cleanup;
 
     const onOk = () => {
       let val = input.value.trim();
@@ -168,9 +227,11 @@ export const ParamPopover = (() => {
       }
       const activeUnit = document.querySelector(".param-toggle-btn.active")
         ?.dataset.unit;
-      if (activeUnit === "deg" &&
-      !val.includes("°") &&
-      !val.toLowerCase().includes("deg")) {
+      if (
+        activeUnit === "deg" &&
+        !isDegString(val) &&
+        !/pi|π/i.test(val)
+      ) {
         val += "°";
       }
 
@@ -185,20 +246,39 @@ export const ParamPopover = (() => {
       cleanup();
     };
 
-    okBtn.onclick = onOk;
-    cancelBtn.onclick = onCancel;
-    input.onkeydown = (e) => {
-      if (e.key === "Enter") {
+    const handleKeydown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCancel();
+      } else if (e.key === "Enter" && !e.shiftKey && e.target.tagName !== "BUTTON") {
+        e.preventDefault();
+        e.stopPropagation();
         onOk();
       }
-      if (e.key === "Escape") {
+    };
+
+    const handleOutsideClick = (e) => {
+      if (
+        !popover.contains(e.target) &&
+        (!referenceEl || !referenceEl.contains(e.target))
+      ) {
         onCancel();
       }
     };
+
+    bindTimer = setTimeout(() => {
+      document.addEventListener("keydown", handleKeydown, true);
+      document.addEventListener("pointerdown", handleOutsideClick);
+    }, 50);
+
+    okBtn.onclick = onOk;
+    cancelBtn.onclick = onCancel;
   }
 
   // Show triple angle param popover
   function showTripleAngle(gate, referenceEl, onOkCallback, currentParam, onCancelCallback) {
+    close();
     const popover = document.getElementById("triple-angle-popover");
     const nameIn = document.getElementById("triple-angle-name");
     const thetaIn = document.getElementById("triple-angle-theta");
@@ -223,7 +303,6 @@ export const ParamPopover = (() => {
       const isDeg = unit === "deg";
       [thetaIn, phiIn, lambdaIn].forEach((inp) => {
         inp.placeholder = isDeg ? "e.g. 90" : "e.g. π/2";
-        // Only clear inputs if we are explicitly clicking the toggle, not on init
       });
       [thetaSl, phiSl, lambdaSl].forEach((sl) => {
         sl.min = isDeg ? -360 : -2;
@@ -231,53 +310,6 @@ export const ParamPopover = (() => {
         sl.step = isDeg ? 1 : 0.125;
       });
     };
-    toggleBtns.forEach((btn) => {
-      btn.onclick = () => {
-        updateUnit(btn.dataset.unit);
-        [thetaIn, phiIn, lambdaIn].forEach((inp) => (inp.value = ""));
-        [thetaSl, phiSl, lambdaSl].forEach((sl) => (sl.value = 0));
-      };
-    });
-
-    updateUnit("rad"); // Default
-
-    if (currentParam) {
-      try {
-        let p = {};
-        if (currentParam.startsWith("{")) {
-          p = JSON.parse(currentParam);
-        } else {
-          const parts = currentParam.split("|");
-          p = { name: parts[0], theta: parts[1], phi: parts[2], lambda: parts[3] };
-        }
-        nameIn.value = p.name ?? "";
-        thetaIn.value = p.theta ?? "0";
-        phiIn.value = p.phi ?? "0";
-        lambdaIn.value = p.lambda ?? "0";
-        if (
-          p.theta?.includes("°") ||
-          p.phi?.includes("°") ||
-          p.lambda?.includes("°")
-        ) {
-          updateUnit("deg");
-          thetaIn.value = p.theta;
-          phiIn.value = p.phi;
-          lambdaIn.value = p.lambda;
-          thetaSl.value = parseFloat(p.theta) || 0;
-          phiSl.value = parseFloat(p.phi) || 0;
-          lambdaSl.value = parseFloat(p.lambda) || 0;
-        } else {
-          thetaSl.value = parseFloat(p.theta) / Math.PI || 0;
-          phiSl.value = parseFloat(p.phi) / Math.PI || 0;
-          lambdaSl.value = parseFloat(p.lambda) / Math.PI || 0;
-        }
-      } catch {
-        nameIn.value = thetaIn.value = phiIn.value = lambdaIn.value = "";
-      }
-    } else {
-      nameIn.value = thetaIn.value = phiIn.value = lambdaIn.value = "";
-      thetaSl.value = phiSl.value = lambdaSl.value = 0;
-    }
 
     const formatVal = (val) => {
       if (currentUnit === "deg") {
@@ -294,8 +326,9 @@ export const ParamPopover = (() => {
       }
       return `${val}π`;
     };
-    const parseInput = (str) => {
-      str = str.trim().toLowerCase();
+
+    const parseInput = (rawStr) => {
+      let str = String(rawStr ?? "").trim().toLowerCase();
       if (currentUnit === "deg") {
         return parseFloat(str.replace(/°|deg/g, "")) || 0;
       }
@@ -316,7 +349,11 @@ export const ParamPopover = (() => {
       let v = 0;
       if (str.includes("/")) {
         const pts = str.split("/");
-        v = (parseFloat(pts[0]) || 1) / (parseFloat(pts[1]) || 1);
+        const num = parseFloat(pts[0]);
+        const den = parseFloat(pts[1]);
+        v =
+          (isNaN(num) ? (hasPi ? 1 : 0) : num) /
+          (isNaN(den) || den === 0 ? 1 : den);
       } else {
         v = parseFloat(str);
         if (isNaN(v)) {
@@ -328,6 +365,51 @@ export const ParamPopover = (() => {
       }
       return sign * v;
     };
+
+    toggleBtns.forEach((btn) => {
+      btn.onclick = () => {
+        updateUnit(btn.dataset.unit);
+        [thetaIn, phiIn, lambdaIn].forEach((inp) => (inp.value = ""));
+        [thetaSl, phiSl, lambdaSl].forEach((sl) => (sl.value = 0));
+      };
+    });
+
+    updateUnit("rad"); // Default
+
+    if (currentParam) {
+      try {
+        let p = {};
+        if (typeof currentParam === "string") {
+          if (currentParam.startsWith("{")) {
+            p = JSON.parse(currentParam);
+          } else {
+            const parts = currentParam.split("|");
+            p = { name: parts[0], theta: parts[1], phi: parts[2], lambda: parts[3] };
+          }
+        } else {
+          p = currentParam;
+        }
+        const tStr = String(p.theta ?? "0");
+        const pStr = String(p.phi ?? "0");
+        const lStr = String(p.lambda ?? "0");
+        nameIn.value = p.name ?? "";
+        thetaIn.value = tStr;
+        phiIn.value = pStr;
+        lambdaIn.value = lStr;
+        if (isDegString(tStr) || isDegString(pStr) || isDegString(lStr)) {
+          updateUnit("deg");
+        }
+        thetaSl.value = parseInput(tStr);
+        phiSl.value = parseInput(pStr);
+        lambdaSl.value = parseInput(lStr);
+      } catch {
+        nameIn.value = thetaIn.value = phiIn.value = lambdaIn.value = "";
+        thetaSl.value = phiSl.value = lambdaSl.value = 0;
+      }
+    } else {
+      nameIn.value = thetaIn.value = phiIn.value = lambdaIn.value = "";
+      thetaSl.value = phiSl.value = lambdaSl.value = 0;
+    }
 
     [
       [thetaIn, thetaSl],
@@ -342,23 +424,25 @@ export const ParamPopover = (() => {
       };
     });
 
-    const rect = referenceEl.getBoundingClientRect();
-    popover.style.top = `${rect.bottom + 8}px`;
-    popover.classList.add("show");
-    let left = rect.left;
-    if (left + popover.offsetWidth > window.innerWidth - 10) {
-      left = rect.right - popover.offsetWidth;
-    }
-    popover.style.left = `${left}px`;
+    positionPopover(popover, referenceEl);
     nameIn.focus();
 
+    let bindTimer = null;
+
     const cleanup = () => {
+      clearTimeout(bindTimer);
       popover.classList.remove("show");
       okBtn.onclick = null;
       cancelBtn.onclick = null;
+      document.removeEventListener("keydown", handleKeydown, true);
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      if (activeCleanup === cleanup) {
+        activeCleanup = null;
+      }
     };
+    activeCleanup = cleanup;
 
-    okBtn.onclick = () => {
+    const onOk = () => {
       let tVal = thetaIn.value.trim();
       let pVal = phiIn.value.trim();
       let lVal = lambdaIn.value.trim();
@@ -366,32 +450,61 @@ export const ParamPopover = (() => {
         return;
       }
       if (currentUnit === "deg") {
-        if (!tVal.includes("°")) {
+        if (!isDegString(tVal) && !/pi|π/i.test(tVal)) {
           tVal += "°";
         }
-        if (!pVal.includes("°")) {
+        if (!isDegString(pVal) && !/pi|π/i.test(pVal)) {
           pVal += "°";
         }
-        if (!lVal.includes("°")) {
+        if (!isDegString(lVal) && !/pi|π/i.test(lVal)) {
           lVal += "°";
         }
       }
-      const paramStr = [
-        nameIn.value.trim() || gate || "U",
-        tVal,
-        pVal,
-        lVal
-      ].join("|");
+      const paramStr = JSON.stringify({
+        name: nameIn.value.trim() || gate || "U",
+        theta: tVal,
+        phi: pVal,
+        lambda: lVal,
+      });
       onOkCallback(paramStr);
       cleanup();
     };
-    
-    cancelBtn.onclick = () => {
+
+    const onCancel = () => {
       if (onCancelCallback) {
         onCancelCallback();
       }
       cleanup();
     };
+
+    const handleKeydown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCancel();
+      } else if (e.key === "Enter" && !e.shiftKey && e.target.tagName !== "BUTTON") {
+        e.preventDefault();
+        e.stopPropagation();
+        onOk();
+      }
+    };
+
+    const handleOutsideClick = (e) => {
+      if (
+        !popover.contains(e.target) &&
+        (!referenceEl || !referenceEl.contains(e.target))
+      ) {
+        onCancel();
+      }
+    };
+
+    bindTimer = setTimeout(() => {
+      document.addEventListener("keydown", handleKeydown, true);
+      document.addEventListener("pointerdown", handleOutsideClick);
+    }, 50);
+
+    okBtn.onclick = onOk;
+    cancelBtn.onclick = onCancel;
   }
 
   // Show param popover
@@ -399,6 +512,7 @@ export const ParamPopover = (() => {
     if (gate === "U") {
       showTripleAngle(gate, referenceEl, onOkCallback, currentParam, onCancelCallback);
     } else if (gate === "U_mat") {
+      close();
       MatrixPopover.show(gate, referenceEl, onOkCallback, currentParam, onCancelCallback);
     } else {
       showSingleAngle(gate, referenceEl, onOkCallback, currentParam, onCancelCallback);
@@ -409,5 +523,6 @@ export const ParamPopover = (() => {
   return {
     init,
     show,
+    close,
   };
 })();

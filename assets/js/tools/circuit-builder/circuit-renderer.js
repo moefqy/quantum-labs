@@ -172,12 +172,21 @@ export const CircuitRenderer = (() => {
       const badge = document.createElement("span");
       badge.className = "param-badge";
       if (cell.gate === "U") {
+        let label = "U";
         try {
-          const p = typeof cell.param === "string" ? JSON.parse(cell.param) : cell.param;
-          badge.textContent = p.name || "U";
+          if (typeof cell.param === "string") {
+            if (cell.param.startsWith("{")) {
+              label = JSON.parse(cell.param).name || "U";
+            } else if (cell.param.includes("|")) {
+              label = cell.param.split("|")[0] || "U";
+            }
+          } else if (cell.param?.name) {
+            label = cell.param.name;
+          }
         } catch {
-          badge.textContent = "U";
+          label = "U";
         }
+        badge.textContent = label;
       } else if (cell.gate === "U_mat") {
         try {
           const p = typeof cell.param === "string" ? JSON.parse(cell.param) : cell.param;
@@ -229,10 +238,14 @@ export const CircuitRenderer = (() => {
         CircuitModel.getNumQubits() + CircuitModel.getNumCbits();
       for (let q = 0; q < totalWires; q++) {
         const cell = grid[s]?.[q];
-        if (!cell ||
-        !cell.linkedQubits ||
-        cell.linkedQubits.length <= 1 ||
-        processed.has(q)) {
+        const info = cell ? QuantumGates.get(cell.gate) : null;
+        const isSpan = info?.targets === "span";
+        if (
+          !cell ||
+          !cell.linkedQubits ||
+          (!isSpan && cell.linkedQubits.length <= 1) ||
+          processed.has(q)
+        ) {
           continue;
         }
 
@@ -254,8 +267,7 @@ export const CircuitRenderer = (() => {
           const topRect = topSlot.getBoundingClientRect();
           const bottomRect = bottomSlot.getBoundingClientRect();
 
-          const info = QuantumGates.get(cell.gate);
-          if (info?.targets === "span") {
+          if (isSpan) {
             const overlay = document.createElement("div");
             overlay.className = "placed-gate ql-placed-gate span-gate-overlay";
             overlay.dataset.step = s;

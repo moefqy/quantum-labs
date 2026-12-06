@@ -121,7 +121,14 @@ export const UI = (() => {
       }
     });
     input.addEventListener("input", (e) => {
-      let v = parseFloat(e.target.value) || 0;
+      const raw = e.target.value.trim();
+      if (raw === "") {
+        return; // Allow user to clear and type a new value without immediate clamping
+      }
+      let v = parseFloat(raw);
+      if (isNaN(v)) {
+        return;
+      }
       if (input.hasAttribute("min")) {
         v = Math.max(v, parseFloat(input.getAttribute("min")));
       }
@@ -134,14 +141,27 @@ export const UI = (() => {
       }
     });
     input.addEventListener("change", (e) => {
-      let v = parseFloat(e.target.value) || 0;
-      if (input.hasAttribute("min")) {
-        v = Math.max(v, parseFloat(input.getAttribute("min")));
+      const min = input.hasAttribute("min")
+        ? parseFloat(input.getAttribute("min"))
+        : null;
+      const max = input.hasAttribute("max")
+        ? parseFloat(input.getAttribute("max"))
+        : null;
+      let v = parseFloat(e.target.value);
+      if (isNaN(v)) {
+        v = min !== null ? min : 0;
       }
-      if (input.hasAttribute("max")) {
-        v = Math.min(v, parseFloat(input.getAttribute("max")));
+      if (min !== null) {
+        v = Math.max(v, min);
+      }
+      if (max !== null) {
+        v = Math.min(v, max);
       }
       input.value = v; // enforce clamped value visually on blur
+      slider.value = v;
+      if (callback) {
+        callback(v);
+      }
     });
   }
 
