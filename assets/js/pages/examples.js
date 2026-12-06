@@ -76,6 +76,66 @@ export const ExamplesPage = (() => {
       tags: ["Teleportation", "3 Qubits"],
     },
     {
+      name: "Swap Test",
+      url: "?qubits=3&cbits=1&steps=5&mode=shots&shots=1024&gates=0%3A1%3AH%3A%3B1%3A0%3AH%3A%3B2%3A0%2C1%2C2%3ACSWAP%3A%3B3%3A0%3AH%3A%3B4%3A0%2C3%3AM%3A",
+      desc: () =>
+        `Estimates the state overlap ${GateMath.toHTML("|\\langle\\psi|\\phi\\rangle|^2")} between two qubits using a controlled-SWAP (Fredkin) gate. The ancilla measures ${GateMath.toHTML("0")} with probability ${GateMath.toHTML("\\frac{1 + |\\langle\\psi|\\phi\\rangle|^2}{2}")}.`,
+      tip: () =>
+        `By default ${GateMath.toHTML("q_1 = |+\\rangle")} and ${GateMath.toHTML("q_2 = |0\\rangle")} (overlap 0.5 → 75% ${GateMath.toHTML("0")}). Add ${GateMath.toHTML("\\mathcal{H}")} to ${GateMath.toHTML("q_2")} for identical states (100% ${GateMath.toHTML("0")}), or replace ${GateMath.toHTML("\\mathcal{H}")} on ${GateMath.toHTML("q_1")} with ${GateMath.toHTML("\\mathbf{X}")} for orthogonal states (50% ${GateMath.toHTML("0")})!`,
+      qubits: 3,
+      preview: [
+        ["", "H", "●", "H", "M"],
+        ["H", "", "SWAP", "", ""],
+        ["", "", "SWAP", "", ""],
+      ],
+      tags: ["Algorithm", "3 Qubits"],
+    },
+    {
+      name: "Deutsch–Jozsa Algorithm",
+      url: "?qubits=4&cbits=3&steps=5&mode=shots&shots=1024&gates=0%3A3%3AX%3A%3B1%3A0%3AH%3A%3B1%3A1%3AH%3A%3B1%3A2%3AH%3A%3B1%3A3%3AH%3A%3B2%3A0%2C1%2C2%2C3%3Af%28x%29%3A%257B%2522name%2522%253A%2522Oracle%2522%252C%2522steps%2522%253A%25220%253A0%252C3%253ACNOT%253A%253B1%253A1%252C3%253ACNOT%253A%253B2%253A2%252C3%253ACNOT%253A%2522%257D%3B3%3A0%3AH%3A%3B3%3A1%3AH%3A%3B3%3A2%3AH%3A%3B4%3A0%2C4%3AM%3A%3B4%3A1%2C5%3AM%3A%3B4%3A2%2C6%3AM%3A",
+      desc: () =>
+        `Determines in a single query whether a black-box oracle ${GateMath.toHTML("f(x)")} is constant or balanced. Measuring ${GateMath.toHTML("|000\\rangle")} proves constant; any non-zero outcome guarantees balanced.`,
+      tip: () =>
+        `Click "Edit" on the Oracle subcircuit — delete the ${GateMath.toHTML("\\mathbf{CNOT}")} gates to make ${GateMath.toHTML("f(x)")} constant and watch the output flip from ${GateMath.toHTML("|111\\rangle")} to ${GateMath.toHTML("|000\\rangle")}!`,
+      qubits: 4,
+      preview: [
+        ["", "H", "●", "", "H", "M"],
+        ["", "H", "", "●", "H", "M"],
+        ["X", "H", "CX", "CX", "", ""],
+      ],
+      tags: ["Algorithm", "4 Qubits"],
+    },
+    {
+      name: "Bernstein–Vazirani Algorithm",
+      url: "?qubits=5&cbits=4&steps=5&mode=shots&shots=1024&gates=0%3A4%3AX%3A%3B1%3A0%3AH%3A%3B1%3A1%3AH%3A%3B1%3A2%3AH%3A%3B1%3A3%3AH%3A%3B1%3A4%3AH%3A%3B2%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Oracle%2522%252C%2522steps%2522%253A%25220%253A0%252C4%253ACNOT%253A%253B1%253A2%252C4%253ACNOT%253A%253B2%253A3%252C4%253ACNOT%253A%2522%257D%3B3%3A0%3AH%3A%3B3%3A1%3AH%3A%3B3%3A2%3AH%3A%3B3%3A3%3AH%3A%3B4%3A0%2C5%3AM%3A%3B4%3A1%2C6%3AM%3A%3B4%3A2%2C7%3AM%3A%3B4%3A3%2C8%3AM%3A",
+      desc: () =>
+        `Recovers a hidden bitstring ${GateMath.toHTML("s = 1011")} encoded in an oracle ${GateMath.toHTML("f(x) = s \\cdot x \\bmod 2")} in a single quantum query instead of ${GateMath.toHTML("n")} classical queries.`,
+      tip: () =>
+        `Click "Edit" on the Oracle subcircuit to add or remove ${GateMath.toHTML("\\mathbf{CNOT}")} gates targeting ${GateMath.toHTML("q_4")} — the measured bitstring always matches the connected input qubits!`,
+      qubits: 5,
+      preview: [
+        ["", "H", "●", "H", "M"],
+        ["", "H", "", "H", "M"],
+        ["X", "H", "CX", "", ""],
+      ],
+      tags: ["Algorithm", "5 Qubits"],
+    },
+    {
+      name: "Simon's Algorithm",
+      url: "?qubits=6&cbits=3&steps=4&mode=shots&shots=1024&gates=0%3A0%3AH%3A%3B0%3A1%3AH%3A%3B0%3A2%3AH%3A%3B1%3A0%2C1%2C2%2C3%2C4%2C5%3Af%28x%29%3A%257B%2522name%2522%253A%2522Oracle%2522%252C%2522steps%2522%253A%25220%253A0%252C4%253ACNOT%253A%253B1%253A1%252C4%253ACNOT%253A%253B2%253A2%252C5%253ACNOT%253A%2522%257D%3B2%3A0%3AH%3A%3B2%3A1%3AH%3A%3B2%3A2%3AH%3A%3B3%3A0%2C6%3AM%3A%3B3%3A1%2C7%3AM%3A%3B3%3A2%2C8%3AM%3A",
+      desc: () =>
+        `Finds a hidden XOR period ${GateMath.toHTML("s = 110")} of a 2-to-1 oracle satisfying ${GateMath.toHTML("f(x) = f(x \\oplus s)")} — the first algorithm to achieve an exponential speedup over classical queries.`,
+      tip: () =>
+        `Run in <strong>Shots</strong> mode: only bitstrings ${GateMath.toHTML("y")} orthogonal to ${GateMath.toHTML("s")} (${GateMath.toHTML("y \\cdot s = 0")}) appear (${GateMath.toHTML("000, 001, 110, 111")}), uniquely solving for ${GateMath.toHTML("s = 110")}!`,
+      qubits: 6,
+      preview: [
+        ["H", "●", "", "H", "M"],
+        ["H", "", "●", "H", "M"],
+        ["", "CX", "CX", "", ""],
+      ],
+      tags: ["Algorithm", "6 Qubits"],
+    },
+    {
       name: "Grover Search",
       url: "?qubits=6&cbits=5&steps=11&mode=shots&shots=1024&gates=0%3A5%3AX%3A%3B1%3A0%3AH%3A%3B1%3A1%3AH%3A%3B1%3A2%3AH%3A%3B1%3A3%3AH%3A%3B1%3A4%3AH%3A%3B1%3A5%3AH%3A%3B2%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B3%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B4%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B5%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B6%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B7%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B8%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B9%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B10%3A0%2C6%3AM%3A%3B10%3A1%2C7%3AM%3A%3B10%3A2%2C8%3AM%3A%3B10%3A3%2C9%3AM%3A%3B10%3A4%2C10%3AM%3A",
       desc: () =>
@@ -135,6 +195,21 @@ export const ExamplesPage = (() => {
       tags: ["Variational", "2 Qubits"],
     },
     {
+      name: "QAOA (MaxCut)",
+      url: "?qubits=4&cbits=4&steps=6&mode=shots&shots=1024&gates=0%3A0%3AH%3A%3B0%3A1%3AH%3A%3B0%3A2%3AH%3A%3B0%3A3%3AH%3A%3B1%3A0%2C1%2C2%2C3%3Af%28x%29%3A%257B%2522name%2522%253A%2522Cost%25201%2522%252C%2522steps%2522%253A%25220%253A0%252C1%253ACNOT%253A%253B0%253A2%252C3%253ACNOT%253A%253B1%253A1%253ARz%253A%2525CF%252580%25252F2%253B1%253A3%253ARz%253A%2525CF%252580%25252F2%253B2%253A0%252C1%253ACNOT%253A%253B2%253A2%252C3%253ACNOT%253A%253B3%253A1%252C2%253ACNOT%253A%253B4%253A2%253ARz%253A%2525CF%252580%25252F2%253B5%253A1%252C2%253ACNOT%253A%253B6%253A0%252C3%253ACNOT%253A%253B7%253A3%253ARz%253A%2525CF%252580%25252F2%253B8%253A0%252C3%253ACNOT%253A%2522%257D%3B2%3A0%3ARx%3A-%25CF%2580%252F4%3B2%3A1%3ARx%3A-%25CF%2580%252F4%3B2%3A2%3ARx%3A-%25CF%2580%252F4%3B2%3A3%3ARx%3A-%25CF%2580%252F4%3B3%3A0%2C1%2C2%2C3%3Af%28x%29%3A%257B%2522name%2522%253A%2522Cost%25202%2522%252C%2522steps%2522%253A%25220%253A0%252C1%253ACNOT%253A%253B0%253A2%252C3%253ACNOT%253A%253B1%253A1%253ARz%253A%2525CF%252580%25252F4%253B1%253A3%253ARz%253A%2525CF%252580%25252F4%253B2%253A0%252C1%253ACNOT%253A%253B2%253A2%252C3%253ACNOT%253A%253B3%253A1%252C2%253ACNOT%253A%253B4%253A2%253ARz%253A%2525CF%252580%25252F4%253B5%253A1%252C2%253ACNOT%253A%253B6%253A0%252C3%253ACNOT%253A%253B7%253A3%253ARz%253A%2525CF%252580%25252F4%253B8%253A0%252C3%253ACNOT%253A%2522%257D%3B4%3A0%3ARx%3A-%25CF%2580%252F2%3B4%3A1%3ARx%3A-%25CF%2580%252F2%3B4%3A2%3ARx%3A-%25CF%2580%252F2%3B4%3A3%3ARx%3A-%25CF%2580%252F2%3B5%3A0%2C4%3AM%3A%3B5%3A1%2C5%3AM%3A%3B5%3A2%2C6%3AM%3A%3B5%3A3%2C7%3AM%3A",
+      desc: () =>
+        `Quantum Approximate Optimization Algorithm solving MaxCut on a 4-node ring graph using two alternating layers of ZZ cost subcircuits and ${GateMath.toHTML("\\mathbf{R}_x")} mixers.`,
+      tip: () =>
+        `Run in <strong>Shots</strong> mode to see all probability concentrate on ${GateMath.toHTML("|0101\\rangle")} and ${GateMath.toHTML("|1010\\rangle")} — the two optimal cuts dividing all 4 edges! Click "Edit" on Cost 1 or Cost 2 to inspect the edge interactions.`,
+      qubits: 4,
+      preview: [
+        ["H", "●", "", "●", "", "", "", "Rx", "M"],
+        ["H", "CX", "Rz", "CX", "●", "", "●", "Rx", "M"],
+        ["H", "", "", "", "CX", "Rz", "CX", "Rx", "M"],
+      ],
+      tags: ["Optimization", "4 Qubits"],
+    },
+    {
       name: "Quantum Random Walk",
       url: "?qubits=3&cbits=2&steps=10&mode=shots&shots=1024&gates=0:0:H:;1:0,2,1:Toffoli:;2:0,2:CNOT:;3:0:H:;4:0,2,1:Toffoli:;5:0,2:CNOT:;6:0:H:;7:0,2,1:Toffoli:;8:0,2:CNOT:;9:1,3:M:;9:2,4:M:",
       desc: () =>
@@ -177,6 +252,21 @@ export const ExamplesPage = (() => {
         ["Ry", "CX", "Ry", ""],
       ],
       tags: ["Machine Learning", "2 Qubits"],
+    },
+    {
+      name: "Quantum Convolutional Neural Network",
+      url: "?qubits=4&cbits=1&steps=4&mode=shots&shots=1024&gates=0%3A0%3AX%3A%3B0%3A2%3AX%3A%3B1%3A0%2C1%2C2%2C3%3Af%28x%29%3A%257B%2522name%2522%253A%2522Conv%2522%252C%2522steps%2522%253A%25220%253A0%253ARy%253A%2525CF%252580%25252F2%253B0%253A1%253ARy%253A-%2525CF%252580%25252F2%253B0%253A2%253ARy%253A%2525CF%252580%25252F2%253B0%253A3%253ARy%253A-%2525CF%252580%25252F2%253B1%253A0%252C1%253ACNOT%253A%253B1%253A2%252C3%253ACNOT%253A%253B2%253A0%253ARy%253A%2525CF%252580%25252F2%253B2%253A2%253ARy%253A%2525CF%252580%25252F2%2522%257D%3B2%3A0%2C1%2C2%3Af%28x%29%3A%257B%2522name%2522%253A%2522Pool%2522%252C%2522steps%2522%253A%25220%253A0%252C2%253ACNOT%253A%253B1%253A0%253ARy%253A%2525CF%252580%25252F4%253B2%253A2%252C0%253ACNOT%253A%253B3%253A0%253ARy%253A-%2525CF%252580%25252F4%253B4%253A2%252C0%253ACNOT%253A%2522%257D%3B3%3A0%2C4%3AM%3A",
+      desc: () =>
+        `A 4-qubit Quantum CNN classifying a 2×2 binary image (${GateMath.toHTML("q_0 q_1")} top row, ${GateMath.toHTML("q_2 q_3")} bottom row) as horizontal stripes (${GateMath.toHTML("0")}) or vertical bars (${GateMath.toHTML("1")}) using a shared-weight Conv filter and Pooling layer.`,
+      tip: () =>
+        `Toggle pixels at step 0 with ${GateMath.toHTML("\\mathbf{X}")} gates: vertical bars (${GateMath.toHTML("1010, 0101")}) output ${GateMath.toHTML("1")} (100%), horizontal stripes (${GateMath.toHTML("1100, 0011")}) output ${GateMath.toHTML("0")} (100%), and ambiguous 1-pixel edits split 50/50! Click "Edit" on Conv or Pool to inspect.`,
+      qubits: 4,
+      preview: [
+        ["Ry", "●", "Ry", "●", "Ry", "CX", "M"],
+        ["Ry", "CX", "", "", "", "", ""],
+        ["Ry", "", "Ry", "CX", "", "●", ""],
+      ],
+      tags: ["Machine Learning", "4 Qubits"],
     },
   ];
 
