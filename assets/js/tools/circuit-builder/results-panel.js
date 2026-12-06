@@ -115,6 +115,16 @@ export const ResultsPanel = (() => {
         const f = chip.dataset.filter;
         activeFilter = f === "all" ? "all" : parseInt(f, 10);
 
+        // Update chip active states
+        container
+          .querySelectorAll(".filter-chip")
+          .forEach((c) => c.classList.remove("active"));
+        chip.classList.add("active");
+
+        if (!lastResult || !lastResult.state) {
+          return;
+        }
+
         // Re-render the active tab
         const activeTab = document.querySelector(".results-tab.active")?.dataset
           .tab;
@@ -123,12 +133,6 @@ export const ResultsPanel = (() => {
         } else if (activeTab === "state-vector") {
           renderStateVector(lastResult);
         }
-
-        // Update chip active states
-        container
-          .querySelectorAll(".filter-chip")
-          .forEach((c) => c.classList.remove("active"));
-        chip.classList.add("active");
       });
     });
   }
@@ -136,7 +140,7 @@ export const ResultsPanel = (() => {
   // Renders the raw state vector amplitudes (real and imaginary parts) into the DOM.
   function renderStateVector(result) {
     const container = document.getElementById("statevector-display");
-    if (!container) {
+    if (!container || !result || !result.state) {
       return;
     }
 
@@ -208,7 +212,7 @@ export const ResultsPanel = (() => {
   // Renders a bar chart of the probability distribution for measuring each state.
   function renderProbabilities(result) {
     const container = document.getElementById("probabilities-display");
-    if (!container) {
+    if (!container || !result || !result.state || !result.probabilities) {
       return;
     }
 
@@ -292,10 +296,18 @@ export const ResultsPanel = (() => {
       return;
     }
 
+    if (!result || !result.counts) {
+      container.innerHTML = `
+        <div class="empty-state">
+          ${Icons.play}
+          <p>Run the circuit to see measurement counts</p>
+        </div>
+      `;
+      return;
+    }
+
     const { counts } = result;
     container.innerHTML = "";
-
-    const keys = counts ? Object.keys(counts) : [];
     
     // Detect no-measurement circuit explicitly via CircuitModel
     const hasMeasurements = CircuitModel.toOperations().some(op => op.gate === "M");
@@ -360,6 +372,13 @@ export const ResultsPanel = (() => {
   // Clears all result views and displays empty state placeholders.
   function clear() {
     lastResult = null;
+    activeFilter = "all";
+
+    const filterContainer = document.getElementById("results-filter-container");
+    if (filterContainer) {
+      filterContainer.classList.add("hidden");
+      filterContainer.innerHTML = "";
+    }
 
     const emptyHTML = (msg) => `
       <div class="empty-state">

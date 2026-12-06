@@ -175,6 +175,26 @@ export const MiniCircuitModal = (() => {
         );
       };
 
+      const clearMiniGate = (s, q) => {
+        const cell = stepsData[s]?.[q];
+        if (!cell || cell.role === "wire") {
+          return;
+        }
+        if (cell.linkedQubits && cell.linkedQubits.length > 1) {
+          const key = cell.linkedQubits.join(",");
+          const minP = Math.min(...cell.linkedQubits);
+          const maxP = Math.max(...cell.linkedQubits);
+          for (let i = minP; i <= maxP; i++) {
+            const c = stepsData[s][i];
+            if (c && c.linkedQubits && c.linkedQubits.join(",") === key) {
+              stepsData[s][i] = null;
+            }
+          }
+        } else {
+          stepsData[s][q] = null;
+        }
+      };
+
       miniEditor = CircuitEditor.create({
         gridContainer: gridEl,
         paletteContainer: paletteEl,
@@ -182,18 +202,21 @@ export const MiniCircuitModal = (() => {
         getGateInfo: (g) => QuantumGates.get(g),
         onPlace: (s, g, q, _p) => {
           const info = QuantumGates.get(g);
+          q.forEach((wire) => clearMiniGate(s, wire));
           if (q.length === 1) {
             stepsData[s][q[0]] = { gate: g, role: "single", linkedQubits: [...q] };
           } else {
             const startQ = Math.min(...q);
             const endQ = Math.max(...q);
             for (let i = startQ; i <= endQ; i++) {
-              stepsData[s][i] = { gate: g, role: "wire", linkedQubits: [...q] };
+              if (!stepsData[s][i]) {
+                stepsData[s][i] = { gate: g, role: "wire", linkedQubits: [...q] };
+              }
             }
-            stepsData[s][q[q.length - 1]].role = "target";
             for (let i = 0; i < q.length - 1; i++) {
-              stepsData[s][q[i]].role = "control";
+              stepsData[s][q[i]] = { gate: g, role: "control", linkedQubits: [...q] };
             }
+            stepsData[s][q[q.length - 1]] = { gate: g, role: "target", linkedQubits: [...q] };
           }
           renderGrid();
 
@@ -206,21 +229,15 @@ export const MiniCircuitModal = (() => {
         },
         onDelete: (s, q) => {
           const slot = stepsData[s][q];
-          if (!slot) {
+          if (!slot || slot.role === "wire") {
             return;
           }
-          if (slot.linkedQubits && slot.linkedQubits.length > 1) {
-            const minP = Math.min(...slot.linkedQubits);
-            const maxP = Math.max(...slot.linkedQubits);
-            for (let i = minP; i <= maxP; i++) stepsData[s][i] = null;
-          } else {
-            stepsData[s][q] = null;
-          }
+          clearMiniGate(s, q);
           renderGrid();
         },
         onMove: (oldStep, oldQubit, newStep, newQubit) => {
           const slot = stepsData[oldStep][oldQubit];
-          if (!slot || !slot.gate) {
+          if (!slot || !slot.gate || slot.role === "wire") {
             return;
           }
           
@@ -228,37 +245,39 @@ export const MiniCircuitModal = (() => {
           const qubits = slot.linkedQubits || [oldQubit];
           const newQubits = qubits.map(q => q + deltaQ);
           
-          if (newQubits.some(q => q < 0 || q >= maxQubits)) {
+          if (newQubits.some(q => q < 0 || q >= numQubits)) {
             return;
           }
           
-          // Clear old
-          if (slot.linkedQubits && slot.linkedQubits.length > 1) {
-            const minP = Math.min(...slot.linkedQubits);
-            const maxP = Math.max(...slot.linkedQubits);
-            for (let i = minP; i <= maxP; i++) stepsData[oldStep][i] = null;
-          } else {
-            stepsData[oldStep][oldQubit] = null;
-          }
+          const savedGate = slot.gate;
+          const savedParam = slot.param;
+
+          // Clear old gate without wiping unrelated intermediate gates
+          clearMiniGate(oldStep, oldQubit);
+
+          // Clear any existing gate at destination wires
+          newQubits.forEach((wire) => clearMiniGate(newStep, wire));
           
           // Place new
-          const g = slot.gate;
+          const g = savedGate;
           const q = newQubits;
           if (q.length === 1) {
             stepsData[newStep][q[0]] = { gate: g, role: "single", linkedQubits: [...q] };
-            if (slot.param) {
-              stepsData[newStep][q[0]].param = slot.param;
+            if (savedParam) {
+              stepsData[newStep][q[0]].param = savedParam;
             }
           } else {
             const startQ = Math.min(...q);
             const endQ = Math.max(...q);
             for (let i = startQ; i <= endQ; i++) {
-              stepsData[newStep][i] = { gate: g, role: "wire", linkedQubits: [...q] };
+              if (!stepsData[newStep][i]) {
+                stepsData[newStep][i] = { gate: g, role: "wire", linkedQubits: [...q], param: savedParam };
+              }
             }
-            stepsData[newStep][q[q.length - 1]].role = "target";
             for (let i = 0; i < q.length - 1; i++) {
-              stepsData[newStep][q[i]].role = "control";
+              stepsData[newStep][q[i]] = { gate: g, role: "control", linkedQubits: [...q], param: savedParam };
             }
+            stepsData[newStep][q[q.length - 1]] = { gate: g, role: "target", linkedQubits: [...q], param: savedParam };
           }
           renderGrid();
         },

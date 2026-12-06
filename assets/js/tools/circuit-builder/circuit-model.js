@@ -73,6 +73,23 @@ export const CircuitModel = (() => {
     return true;
   }
 
+  // Clear any existing gate (and its linked qubits) at a grid cell
+  function clearCellAt(step, wire) {
+    const existing = grid[step]?.[wire];
+    if (!existing) {
+      return;
+    }
+    if (existing.linkedQubits && existing.linkedQubits.length > 1) {
+      for (const lq of existing.linkedQubits) {
+        if (lq >= 0 && lq < grid[step].length) {
+          grid[step][lq] = null;
+        }
+      }
+    } else {
+      grid[step][wire] = null;
+    }
+  }
+
   // Place a gate
   function placeGate(step, qubit, gateName, param = null) {
     if (step < 0 || qubit < 0 || qubit >= numQubits + numCbits) {
@@ -93,6 +110,8 @@ export const CircuitModel = (() => {
 
     // Ensure enough steps
     while (step >= numSteps) addStep();
+
+    clearCellAt(step, qubit);
 
     grid[step][qubit] = {
       gate: gateName,
@@ -132,6 +151,10 @@ export const CircuitModel = (() => {
     saveState();
 
     while (step >= numSteps) addStep();
+
+    for (const q of qubits) {
+      clearCellAt(step, q);
+    }
 
     // Place on all involved qubits
     for (let i = 0; i < qubits.length; i++) {
@@ -200,6 +223,15 @@ export const CircuitModel = (() => {
     }
     saveState();
     for (let s = 0; s < numSteps; s++) {
+      for (let q = 0; q < grid[s].length; q++) {
+        const cell = grid[s][q];
+        if (cell && cell.linkedQubits) {
+          // Shift up linked classical bit indices that sit at or above the inserted qubit wire
+          cell.linkedQubits = cell.linkedQubits.map((lq) =>
+            lq >= numQubits ? lq + 1 : lq,
+          );
+        }
+      }
       grid[s].splice(numQubits, 0, null);
     }
     numQubits++;

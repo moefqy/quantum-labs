@@ -243,7 +243,9 @@ export const CircuitEditor = (() => {
           }
           const step = parseInt(slot.dataset.step);
           const qubit = parseInt(slot.dataset.qubit);
-          onDelete(step, qubit);
+          if (onDelete) {
+            onDelete(step, qubit);
+          }
         };
         slot.addEventListener("dblclick", onDblClick);
       });
@@ -600,7 +602,7 @@ export const CircuitEditor = (() => {
           const slot = selectedEl.closest(".ql-drop-zone") || selectedEl;
           const step = parseInt(slot.dataset.step);
           const qubit = parseInt(slot.dataset.qubit);
-          if (!isNaN(step) && !isNaN(qubit)) {
+          if (!isNaN(step) && !isNaN(qubit) && onDelete) {
             onDelete(step, qubit);
           }
         }

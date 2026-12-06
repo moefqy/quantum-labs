@@ -331,10 +331,26 @@ class EntanglementTracker extends UIComponent {
           }
           
           const newSteps = steps.map((s) => [...s]);
+          const clearDestCell = (stepArr, wire) => {
+            const existing = stepArr[wire];
+            if (!existing) {
+              return;
+            }
+            if (existing.linkedQubits && existing.linkedQubits.length > 1) {
+              existing.linkedQubits.forEach((lq) => {
+                stepArr[lq] = null;
+              });
+            } else {
+              stepArr[wire] = null;
+            }
+          };
           
           // Clear old
           qubits.forEach(q => { newSteps[oldStep][q] = null; });
           
+          // Clear any existing gates (including linked partners) at destination
+          newQubits.forEach(q => clearDestCell(newSteps[newStep], q));
+
           // Place new
           if (newQubits.length === 1) {
             newSteps[newStep][newQubits[0]] = { gate: gateData.gate, role: "single" };
@@ -350,6 +366,19 @@ class EntanglementTracker extends UIComponent {
         onPlace: (step, gate, qubits) => {
           const { steps } = this.state;
           const newSteps = steps.map((s) => [...s]);
+          qubits.forEach((wire) => {
+            const existing = newSteps[step][wire];
+            if (!existing) {
+              return;
+            }
+            if (existing.linkedQubits && existing.linkedQubits.length > 1) {
+              existing.linkedQubits.forEach((lq) => {
+                newSteps[step][lq] = null;
+              });
+            } else {
+              newSteps[step][wire] = null;
+            }
+          });
           if (qubits.length === 1) {
             newSteps[step][qubits[0]] = { gate, role: "single" };
           } else {

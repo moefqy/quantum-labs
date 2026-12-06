@@ -6,6 +6,7 @@ import { CircuitRenderer } from "../tools/circuit-builder/circuit-renderer.js";
 import { SimulatorPage } from "../pages/simulator.js";
 import { updateQubitDisplay } from "../tools/circuit-builder/circuit-display.js";
 import { EventBus } from "./event-bus.js";
+import { UI } from "../ui/ui-helpers.js";
 
 // Sets up global keyboard shortcuts for the simulation (e.g., Undo, Redo, Delete, Run).
 export function bindKeyboard(runSimulation) {

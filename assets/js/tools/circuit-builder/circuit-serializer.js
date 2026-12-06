@@ -180,18 +180,21 @@ export const CircuitSerializer = (() => {
       } else {
         const minQ = Math.min(...op.qubits);
         const maxQ = Math.max(...op.qubits);
-        
+
+        // Only place wire pass-through markers on empty intermediate cells so existing gates are preserved
         for (let i = minQ; i <= maxQ; i++) {
-          stepsData[op.step][i] = { gate: op.gate, role: "wire", linkedQubits: [...op.qubits], param: op.param };
+          if (!stepsData[op.step][i]) {
+            stepsData[op.step][i] = { gate: op.gate, role: "wire", linkedQubits: [...op.qubits], param: op.param };
+          }
         }
-        
-        // Target is the last element in linkedQubits
-        stepsData[op.step][op.qubits[op.qubits.length - 1]].role = "target";
-        
-        // Controls are all other elements
+
+        // Controls are all elements except the target
         for (let i = 0; i < op.qubits.length - 1; i++) {
-          stepsData[op.step][op.qubits[i]].role = "control";
+          stepsData[op.step][op.qubits[i]] = { gate: op.gate, role: "control", linkedQubits: [...op.qubits], param: op.param };
         }
+
+        // Target is the last element in linkedQubits
+        stepsData[op.step][op.qubits[op.qubits.length - 1]] = { gate: op.gate, role: "target", linkedQubits: [...op.qubits], param: op.param };
       }
     }
     return stepsData;

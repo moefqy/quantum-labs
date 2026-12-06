@@ -306,6 +306,22 @@ class CircuitBuilder extends UIComponent {
           UI.showToast("Cannot move gate out of bounds", "error");
           return;
         }
+
+        const numQubits = CircuitModel.getNumQubits();
+        const cbitsUsed = newQubits.filter((q) => q >= numQubits).length;
+        let invalidMove = false;
+        if (gateData.gate === "M") {
+          invalidMove =
+            cbitsUsed !== 1 || newQubits[newQubits.length - 1] < numQubits;
+        } else if (gateData.gate === "c-X" || gateData.gate === "c-Z") {
+          invalidMove = cbitsUsed !== 1;
+        } else {
+          invalidMove = cbitsUsed > 0;
+        }
+        if (invalidMove) {
+          UI.showToast("Cannot move gate onto invalid wire", "error");
+          return;
+        }
         
         const info = QuantumGates.get(gateData.gate);
         
@@ -404,7 +420,15 @@ class CircuitBuilder extends UIComponent {
             this.showParamPopover(step, qubits[0], gate, slot, true);
           }
         }
-      }
+      },
+
+      onDelete: (step, qubit) => {
+        if (CircuitModel.removeGate(step, qubit)) {
+          CircuitRenderer.render();
+          EventBus.emit("simulation:update");
+          UI.showToast("Gate deleted");
+        }
+      },
     });
   }
 

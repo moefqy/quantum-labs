@@ -28,7 +28,8 @@ export const MiniCircuitRenderer = (() => {
       html += `<div class="et-row-head">${GateMath.toHTML(`|q_{${q}}\\rangle`)}</div>`;
       for (let s = 0; s < steps.length; s++) {
         const cell = steps[s][q];
-        const hasGate = cell !== null;
+        const isWire = cell !== null && cell.role === "wire";
+        const hasGate = cell !== null && !isWire;
         const isTarget = cell && cell.role === "target";
         const isControl = cell && cell.role === "control";
         const isPending =
