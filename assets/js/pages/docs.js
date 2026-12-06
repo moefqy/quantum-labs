@@ -69,7 +69,7 @@ export const DocumentationPage = (() => {
               </ol>
 
               <h3>Managing Qubits</h3>
-              <p>Use the <code>+</code> and <code>−</code> buttons in the toolbar of the Circuit Builder or the System Size toggle in the State Analyzer to change the number of qubits.</p>
+              <p>Use the <code>+</code> and <code>−</code> Register controls in the left sidebar of the Circuit Builder, or the System Size toggle in the State Analyzer, to change the number of qubits and classical bits.</p>
             </div>
 
             <!-- Gate Reference -->
@@ -310,10 +310,11 @@ export const DocumentationPage = (() => {
                 <strong>Note:</strong> While the Web Worker math engine can easily simulate more qubits, rendering more than 256 state vector amplitudes (2<sup>8</sup>) simultaneously as HTML table rows causes browser DOM rendering performance to degrade.
               </div>
 
-              <h3>Results Tabs</h3>
+              <h3>Results Tabs &amp; Modes</h3>
               <ul>
-                <li><strong>Probabilities</strong> — Bar chart of measurement probabilities for each basis state</li>
-                <li><strong>State Vector</strong> — Shows all basis state amplitudes (real + imaginary) and probabilities</li>
+                <li><strong>Probabilities</strong> (Statevector mode) — Exact bar chart of measurement probabilities for each basis state</li>
+                <li><strong>State Vector</strong> (Statevector mode) — Complex basis state amplitudes (real + imaginary), with per-qubit filtering</li>
+                <li><strong>Counts</strong> (Shots mode) — Sampled measurement histogram over the configured number of shots (requires measurement gates)</li>
               </ul>
             </div>
 
@@ -334,8 +335,8 @@ export const DocumentationPage = (() => {
               <h3>How to use</h3>
               <ol>
                 <li>Open the <strong>QECC Simulator</strong> from the Tools menu.</li>
-                <li>Select a preset code from the toolbar (e.g., <code>[[7,1,3]] Steane Code</code>) or enter your own custom parity-check matrices.</li>
-                <li>The tool will automatically evaluate the code against all possible single-qubit errors and generate the complete syndrome lookup table.</li>
+                <li>Select a preset code from the toolbar (e.g., <code>[[7,1,3]] Steane Code</code>) or enter your own custom parity-check matrices and click <strong>Analyze</strong>.</li>
+                <li>The simulator evaluates the code against all single-qubit errors, classifies degenerate vs. uncorrectable syndromes, and generates the complete lookup table.</li>
                 <li>Click on the <strong>Encoder</strong> or <strong>Stabilizer</strong> blocks in the pipeline to view the automatically generated quantum circuits.</li>
                 <li>Click on the <strong>Quantum Channels</strong> block to see the mathematical definition of the evaluated error space.</li>
                 <li>Explore the <strong>Syndrome</strong> and <strong>Generator</strong> tabs in the right panel to view the generated look-up table and stabilizer operations.</li>

@@ -33,8 +33,8 @@ export const AboutPage = (() => {
             <li>Multi-threaded state-vector simulation via Web Workers</li>
             <li>Zero-block data serialization via <code>Float64Array</code></li>
             <li>Canvas 2D for visualizations (Bloch sphere)</li>
-            <li>Client-side hash routing for GitHub Pages</li>
-            <li>Zero dependencies — fully self-contained</li>
+            <li>Client-side routing via the History API</li>
+            <li>Zero build step — pure vanilla ES modules</li>
           </ul>
         </div>
 
