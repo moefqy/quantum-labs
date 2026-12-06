@@ -16,36 +16,67 @@ export function bindKeyboard(runSimulation) {
       return;
     }
 
-    // Escape closes modal / popover / menus / selection
+    // Escape closes popovers / mini-circuit / pending gates / menus / selection first,
+    // and only closes the full tool modal when no transient UI is active.
     if (e.key === "Escape") {
-      const popover = document.getElementById("param-popover");
-      if (popover && popover.classList.contains("show")) {
+      if (document.getElementById("param-popover")?.classList.contains("show")) {
         document.getElementById("param-cancel")?.click();
+        return;
+      }
+      if (document.getElementById("triple-angle-popover")?.classList.contains("show")) {
+        document.getElementById("triple-angle-cancel")?.click();
+        return;
+      }
+      if (document.getElementById("matrix-popover")?.classList.contains("show")) {
+        document.getElementById("matrix-popover-cancel")?.click();
+        return;
+      }
+      if (document.getElementById("mini-circuit-modal")?.classList.contains("open")) {
+        document.getElementById("mini-circuit-cancel")?.click();
+        return;
+      }
+
+      // Close open menus, pending multi-qubit placement, or gate selection before closing modal
+      let dismissedTransient = false;
+      if (document.querySelector(".editor-pending")) {
+        EventBus.emit("circuit:cancel-pending");
+        dismissedTransient = true;
+      }
+      for (const menuId of ["context-menu", "preset-menu", "export-menu"]) {
+        const menu = document.getElementById(menuId);
+        if (menu && menu.classList.contains("show")) {
+          menu.classList.remove("show");
+          dismissedTransient = true;
+        }
+      }
+      const selectedGates = document.querySelectorAll(".placed-gate.selected");
+      if (selectedGates.length > 0) {
+        selectedGates.forEach((g) => g.classList.remove("selected"));
+        dismissedTransient = true;
+      }
+      if (dismissedTransient) {
         return;
       }
 
       if (SimulatorPage.isModalOpen()) {
         SimulatorPage.closeTool();
-        return;
       }
-
-      EventBus.emit("circuit:cancel-pending");
-      document.getElementById("context-menu")?.classList.remove("show");
-      document.getElementById("preset-menu")?.classList.remove("show");
-      document
-        .querySelectorAll(".placed-gate.selected")
-        .forEach((g) => g.classList.remove("selected"));
       return;
     }
 
-    // Only handle circuit shortcuts when modal is open
-    if (!SimulatorPage.isModalOpen()) {
+    // Only handle Circuit Builder shortcuts when Circuit Builder is the active tool
+    if (
+      !SimulatorPage.isModalOpen() ||
+      SimulatorPage.getActiveTool() !== "circuit-builder"
+    ) {
       return;
     }
+
+    const key = e.key.toLowerCase();
 
     // Keyboard shortcuts
     // Undo: Cmd+Z
-    if ((e.metaKey || e.ctrlKey) && e.key === "z" && !e.shiftKey) {
+    if ((e.metaKey || e.ctrlKey) && key === "z" && !e.shiftKey) {
       e.preventDefault();
       if (CircuitModel.undo()) {
         CircuitRenderer.render();
@@ -53,10 +84,10 @@ export function bindKeyboard(runSimulation) {
       } else {
         UI.showToast("Nothing to undo", "error");
       }
-    // Redo: Cmd+Y or Cmd+Z+Shift
+    // Redo: Cmd+Y or Cmd+Shift+Z
     } else if (
       (e.metaKey || e.ctrlKey) &&
-      (e.key === "y" || (e.key === "z" && e.shiftKey))
+      (key === "y" || (key === "z" && e.shiftKey))
     ) {
       e.preventDefault();
       if (CircuitModel.redo()) {

@@ -714,7 +714,7 @@ class QECCSimulator extends UIComponent {
     // Logical operators and circuit descriptors
     const sf = QECCMath.toStandardForm(Hx, Hz);
     const { X_bar: xBar, Z_bar: zBar, X_bar_st: xBarSt, Z_bar_st: zBarSt } = QECCMath.deriveLogicals(sf.blocks, sf.r, sf.s, sf.K, sf.N, sf.colPerm);
-    const encoderCircuit = QECCMath.describeEncoderCircuit(n, k, sf.r, sf.s, sf.blocks.E2, sf.hx_st, sf.hz_st);
+    const encoderCircuit = QECCMath.describeEncoderCircuit(n, k, sf.r, sf.s, sf.blocks.E2, sf.hx_st, sf.hz_st, sf.colPerm);
     const stabCircuit    = QECCMath.describeStabilizerCircuit(n, k, Hx, Hz);
 
     // Syndrome LUT and distance
@@ -756,6 +756,7 @@ class QECCSimulator extends UIComponent {
       r:             result.r,
       encoderCircuit: result.encoderCircuit,
       stabCircuit:   result.stabCircuit,
+      colPerm:       result.colPerm,
       lut:           result.lut,
       hasDegeneracy: result.hasDegeneracy,
       canCorrect:    result.canCorrect,

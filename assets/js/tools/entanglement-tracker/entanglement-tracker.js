@@ -4,6 +4,7 @@
 
 import { CircuitEditor } from "../circuit-builder/circuit-editor.js";
 import { EntanglementMath } from "./entanglement-math.js";
+import { EventBus } from "../../core/event-bus.js";
 import { GateMath } from "../../core/math-renderer.js";
 import { EngineProxy } from "../../core/engine-proxy.js";
 import { QuantumGates } from "../../core/quantum-gates.js";
@@ -47,6 +48,7 @@ class EntanglementTracker extends UIComponent {
     this.lastClick = { time: 0, cell: null };
     this.onWindowResize = this.onWindowResize.bind(this);
     this._resizeTimer = null;
+    this._cleanupBindings = null;
   }
 
   // Initialize grid steps
@@ -243,26 +245,22 @@ class EntanglementTracker extends UIComponent {
       });
     });
 
-    window.addEventListener("resize", this.onWindowResize);
+    if (this._cleanupBindings) {
+      this._cleanupBindings();
+    }
 
-    const observer = new MutationObserver(() => {
-      if (!document.body.contains(this.container)) {
-        window.removeEventListener("resize", this.onWindowResize);
-        observer.disconnect();
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+    const etRoot = this.container.querySelector(".et-layout");
 
-    // Handle gate selection and clearing
-    document.addEventListener("click", (e) => {
-      if (!this.container.contains(e.target)) {
+    // Handle gate selection and outside-click clearing inside ET
+    const onDocClick = (e) => {
+      if (!etRoot || !document.body.contains(etRoot) || !etRoot.contains(e.target)) {
         return;
       }
 
       const filledCell = e.target.closest(".et-cell-filled");
       if (filledCell && !this.state.selectedGate) {
         // Select the gate for deletion
-        document
+        etRoot
           .querySelectorAll(".et-cell-filled.selected")
           .forEach((g) => g.classList.remove("selected"));
         filledCell.classList.add("selected");
@@ -281,11 +279,47 @@ class EntanglementTracker extends UIComponent {
         this.updatePaletteHint(
           "Click a gate to select, then click a circuit slot.",
         );
-        document
+        etRoot
           .querySelectorAll(".et-cell-filled.selected")
           .forEach((g) => g.classList.remove("selected"));
       }
+    };
+
+    // Detach ET event listeners, observer, and editor bindings
+    const cleanup = () => {
+      window.removeEventListener("resize", this.onWindowResize);
+      document.removeEventListener("click", onDocClick);
+      EventBus.off("tool:closed", onToolClosed);
+      observer.disconnect();
+      if (this.editor && typeof this.editor.destroy === "function") {
+        this.editor.destroy();
+        this.editor = null;
+      }
+      if (this._cleanupBindings === cleanup) {
+        this._cleanupBindings = null;
+      }
+    };
+
+    // Clean up listeners when the ET modal closes
+    const onToolClosed = (toolId) => {
+      if (!toolId || toolId === "entanglement-tracker") {
+        cleanup();
+      }
+    };
+
+    const observer = new MutationObserver(() => {
+      if (!etRoot || !document.body.contains(etRoot)) {
+        cleanup();
+      }
     });
+
+    window.addEventListener("resize", this.onWindowResize);
+    document.addEventListener("click", onDocClick);
+    EventBus.on("tool:closed", onToolClosed);
+    if (etRoot) {
+      observer.observe(this.container, { childList: true });
+    }
+    this._cleanupBindings = cleanup;
 
     // Create the shared CircuitEditor instance for the ET mini circuit
     const paletteContainer = this.container.querySelector("#et-palette");

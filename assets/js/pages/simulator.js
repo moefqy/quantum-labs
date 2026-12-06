@@ -2,6 +2,7 @@
 // Shows available tools as cards. Clicking opens a full-screen modal.
 
 import { Router } from "../router.js";
+import { EventBus } from "../core/event-bus.js";
 import { GateMath } from "../core/math-renderer.js";
 import { Icons } from "../ui/ui-icons.js";
 import { renderBlochExplorer } from "../tools/bloch-explorer/bloch-explorer.js";
@@ -14,6 +15,7 @@ export const SimulatorPage = (() => {
   "use strict";
 
   let modalOpen = false;
+  let activeTool = null;
 
   const TOOLS = [
     {
@@ -140,21 +142,27 @@ export const SimulatorPage = (() => {
     });
 
     modalOpen = true;
+    activeTool = toolId;
     document.body.style.overflow = "hidden";
   }
 
   // Hides the full-screen modal overlay and clears its DOM contents.
   function closeTool() {
+    const prevTool = activeTool;
     const overlay = document.getElementById("modal-overlay");
     overlay.classList.remove("open");
     modalOpen = false;
+    activeTool = null;
 
     document.body.style.overflow = "";
+    EventBus.emit("tool:closed", prevTool);
 
     // Clean up modal body
     setTimeout(() => {
-      const body = overlay.querySelector(".modal-body");
-      body.innerHTML = "";
+      if (!modalOpen) {
+        const body = overlay.querySelector(".modal-body");
+        body.innerHTML = "";
+      }
     }, 300);
   }
 
@@ -163,5 +171,10 @@ export const SimulatorPage = (() => {
     return modalOpen;
   }
 
-  return { render, openTool, closeTool, isModalOpen };
+  // Returns the active tool id (e.g. "circuit-builder"), or null if closed.
+  function getActiveTool() {
+    return activeTool;
+  }
+
+  return { render, openTool, closeTool, isModalOpen, getActiveTool };
 })();

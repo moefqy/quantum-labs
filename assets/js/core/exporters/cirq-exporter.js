@@ -75,14 +75,14 @@ export function exportCirq(circuitData) {
 
     // U_mat — custom unitary matrix
     if (gate === "U_mat") {
-      const activeParam = op.rawParam !== null ? op.rawParam : op.param;
+      const activeParam = op.rawParam != null ? op.rawParam : op.param;
       lines.push(`circuit.append(${formatUMatCirq(op.qubits[0], activeParam)})`);
       continue;
     }
 
     // U — general unitary via MatrixGate
     if (gate === "U") {
-      const activeParam = op.rawParam !== null ? op.rawParam : op.param;
+      const activeParam = op.rawParam != null ? op.rawParam : op.param;
       lines.push(`circuit.append(${formatUCirq(op.qubits[0], activeParam)})`);
       continue;
     }
@@ -93,7 +93,7 @@ export function exportCirq(circuitData) {
 
     if (gateInfo && gateInfo.cirq) {
       if (gateInfo.param) {
-        const activeParam = op.rawParam !== null ? op.rawParam : op.param;
+        const activeParam = op.rawParam != null ? op.rawParam : op.param;
         const angle = formatPythonAngle(activeParam);
         const cirqGateName = gateInfo.cirq === "CZPowGate" ? "cphase" : gateInfo.cirq;
         lines.push(`circuit.append(cirq.${cirqGateName}(${angle})(${qargs}))`);

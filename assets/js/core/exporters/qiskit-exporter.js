@@ -37,6 +37,13 @@ export function formatPythonAngle(param) {
     return sign + s;
   }
 
+  // Handle X/pi form (pi in denominator, e.g. "1/pi", "2/π")
+  const divPiMatch = s.match(/^(.+?)\/\s*(?:pi|π)$/i);
+  if (divPiMatch) {
+    const num = divPiMatch[1].replace(/\*+$/, "").trim() || "1";
+    return sign + `${num} / np.pi`;
+  }
+
   // Strip pi/π
   let cleaned = s.replace(/pi|π/gi, "").trim();
 
@@ -50,7 +57,7 @@ export function formatPythonAngle(param) {
 
   if (cleaned.startsWith("/")) {
     // π/N form (e.g. "π/2", "π/4")
-    const denom = cleaned.substring(1).trim();
+    const denom = cleaned.substring(1).replace(/^\*+|\*+$/g, "").trim();
     return sign + "np.pi / " + (denom || "1");
   }
 
@@ -59,15 +66,15 @@ export function formatPythonAngle(param) {
   }
 
   if (cleaned.includes("/")) {
-    // Nπ/M form (e.g. "3π/4")
+    // Nπ/M or N/M*π form (e.g. "3π/4", "3/4*pi")
     const parts = cleaned.split("/");
-    const num = parts[0].replace(/\*$/, "").trim() || "1";
-    const den = parts[1].trim() || "1";
+    const num = parts[0].replace(/^\*+|\*+$/g, "").trim() || "1";
+    const den = parts[1].replace(/^\*+|\*+$/g, "").trim() || "1";
     return sign + `(${num} / ${den}) * np.pi`;
   }
 
-  // Nπ form (e.g. "2π")
-  const coeff = cleaned.replace(/\*$/, "").trim();
+  // Nπ form (e.g. "2π", "pi*2")
+  const coeff = cleaned.replace(/^\*+|\*+$/g, "").trim();
   if (coeff === "" || coeff === "1") {
     return sign + "np.pi";
   }
@@ -159,7 +166,7 @@ export function exportQiskit(circuitData) {
 
     // Standard multi-qubit and single-qubit gates
     if (gateInfo && gateInfo.qiskit) {
-      const activeParam = op.rawParam !== null ? op.rawParam : op.param;
+      const activeParam = op.rawParam != null ? op.rawParam : op.param;
       if (typeof gateInfo.qiskit === "function") {
         lines.push(`qc.${gateInfo.qiskit(op.qubits, paramToStr(activeParam))}`);
       } else if (gateInfo.param) {
@@ -185,9 +192,11 @@ export function exportQiskit(circuitData) {
     const prefix = !hasMeasurements ? "# " : "";
 
     lines.push("# import AerSimulator and simulate with shots");
+    lines.push(`${prefix}from qiskit import transpile`);
     lines.push(`${prefix}from qiskit_aer import AerSimulator`);
     lines.push(`${prefix}backend = AerSimulator()`);
-    lines.push(`${prefix}result = backend.run(qc, shots=${shots}).result()`);
+    lines.push(`${prefix}compiled = transpile(qc, backend)`);
+    lines.push(`${prefix}result = backend.run(compiled, shots=${shots}).result()`);
     lines.push(`${prefix}counts = result.get_counts()`);
     lines.push(`${prefix}print("Counts:\\n", counts)`);
     lines.push("");

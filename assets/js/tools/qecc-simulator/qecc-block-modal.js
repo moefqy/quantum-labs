@@ -100,9 +100,12 @@ export const QECCBlockModal = (() => {
       return { title: "Encoder Circuit", html: renderEmptyState("Analyze a code to see the encoder circuit.") };
     }
 
-    const { steps } = encoderCircuit;
-    
-    const qToV = (q) => (q >= r ? q - r : q + k);
+    const { steps, dataQubits } = encoderCircuit;
+    const dataQubitSet = new Set(
+      Array.isArray(dataQubits)
+        ? dataQubits
+        : Array.from({ length: k }, (_, idx) => n - k + idx),
+    );
     const columns = steps.map(step => [step]);
     
     const numCols = columns.length;
@@ -112,9 +115,9 @@ export const QECCBlockModal = (() => {
         <div class="sc-grid" style="grid-template-columns: auto 20px repeat(${numCols}, 40px) 20px 10px auto; grid-template-rows: 36px repeat(${n}, 28px) 20px auto;">
     `;
     
-    // Left Labels (0..n-k-1 are |0>, n-k..n-1 are |\psi>)
+    // Left Labels (physical wire order q_0..q_{n-1}: data qubits are |\psi>, ancillas are |0>)
     for (let i = 0; i < n; i++) {
-      const label = i < (n - k) ? "|0\\rangle" : "|\\psi\\rangle";
+      const label = dataQubitSet.has(i) ? "|\\psi\\rangle" : "|0\\rangle";
       html += `<div class="sc-label" style="grid-column: 1; grid-row: ${i + 2};">${GateMath.toHTML(label)}</div>`;
     }
 

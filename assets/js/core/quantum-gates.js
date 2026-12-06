@@ -177,48 +177,77 @@ export const QuantumGates = (() => {
   // Angle parser
   function parseAngle(param) {
     if (typeof param === "number") {
-      return param;
+      return Number.isFinite(param) ? param : 0;
     }
     if (!param) {
       return 0;
     }
     let s = String(param).trim().toLowerCase().replace(/\s+/g, "");
+    if (!s) {
+      return 0;
+    }
+
+    let isDeg = false;
+    s = s.replace(/°|deg/g, () => {
+      isDeg = true;
+      return "";
+    });
 
     let sign = 1;
     if (s.startsWith("-")) {
       sign = -1;
       s = s.substring(1);
+    } else if (s.startsWith("+")) {
+      s = s.substring(1);
     }
 
-    let hasPi = false;
-    let isDeg = false;
-
-    s = s.replace(/°|deg/g, () => {
-      isDeg = true;
-      return "";
-    });
-    s = s.replace(/pi|π/g, () => {
-      hasPi = true;
-      return "";
-    });
-    if (s === "" || s.startsWith("/")) {
+    if (s.startsWith("/")) {
       s = `1${s}`;
     }
-    s = s.replace(/\*$/, "");
 
-    let val = 0;
-    if (s.includes("/")) {
-      const parts = s.split("/");
-      val = (parseFloat(parts[0]) || 1) / (parseFloat(parts[1]) || 1);
-    } else {
-      val = parseFloat(s);
-      if (isNaN(val)) {
-        val = 1;
+    // Normalize π -> pi and implicit multiplication (e.g. "2pi" -> "2*pi", "pi2" -> "pi*2")
+    const expr = s
+      .replace(/π/g, "pi")
+      .replace(/(\d)(pi)/g, "$1*$2")
+      .replace(/(pi)(\d)/g, "$1*$2")
+      .replace(/\*+$/, "");
+
+    if (!expr) {
+      return 0;
+    }
+
+    const tokens = expr.match(/pi|[0-9]*\.?[0-9]+|[*/]/g);
+    if (!tokens || tokens.join("") !== expr) {
+      const n = parseFloat(expr);
+      const val = isNaN(n) ? 0 : n;
+      return sign * (isDeg ? (val * Math.PI) / 180 : val);
+    }
+
+    let val = null;
+    let op = "*";
+    for (const tok of tokens) {
+      if (tok === "*" || tok === "/") {
+        op = tok;
+        continue;
+      }
+      const num = tok === "pi" ? Math.PI : parseFloat(tok);
+      if (isNaN(num)) {
+        return 0;
+      }
+      if (val === null) {
+        val = num;
+      } else if (op === "*") {
+        val *= num;
+      } else if (op === "/") {
+        if (num === 0) {
+          return 0; // Guard divide-by-zero (e.g. "pi/0")
+        }
+        val /= num;
       }
     }
 
-    if (hasPi) {
-      val *= Math.PI;
+    if (val === null || !Number.isFinite(val)) {
+      return 0;
     }
     if (isDeg) {
       val *= Math.PI / 180;

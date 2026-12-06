@@ -153,6 +153,9 @@ class BlochExplorer extends UIComponent {
 
   // Get references to DOM elements
   bindEvents() {
+    // Reset stale gate history from any previous session on reopen
+    this.history.length = 0;
+
     // We defer the 3D engine initialization so the canvas is fully in the DOM with proper dimensions
     setTimeout(() => {
       BlochSphere.init("bloch-canvas");

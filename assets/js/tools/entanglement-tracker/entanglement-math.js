@@ -96,27 +96,37 @@ export const EntanglementMath = (() => {
       b_real = 0,
       b_imag = 0;
 
-    // Second pass: Find valid amplitudes for pure state projection
+    // Second pass: Find dominant slice (maximum probability) for pure state projection
     if (purity >= 0.99) {
+      let bestNormSq = 0;
+      let bestR0 = 0,
+        bestI0 = 0,
+        bestR1 = 0,
+        bestI1 = 0;
       for (let i = 0; i < size; i++) {
         if ((i & mask) === 0) {
           const r0 = stateReal[i],
             i0 = stateImag[i];
-          const p0 = r0 * r0 + i0 * i0;
           const j = i | mask;
           const r1 = stateReal[j],
             i1 = stateImag[j];
-          const p1 = r1 * r1 + i1 * i1;
+          const normSq = r0 * r0 + i0 * i0 + r1 * r1 + i1 * i1;
 
-          if (p0 > 0.0001 || p1 > 0.0001) {
-            const norm = Math.sqrt(p0 + p1);
-            a_real = r0 / norm;
-            a_imag = i0 / norm;
-            b_real = r1 / norm;
-            b_imag = i1 / norm;
-            break;
+          if (normSq > bestNormSq) {
+            bestNormSq = normSq;
+            bestR0 = r0;
+            bestI0 = i0;
+            bestR1 = r1;
+            bestI1 = i1;
           }
         }
+      }
+      if (bestNormSq > 1e-12) {
+        const norm = Math.sqrt(bestNormSq);
+        a_real = bestR0 / norm;
+        a_imag = bestI0 / norm;
+        b_real = bestR1 / norm;
+        b_imag = bestI1 / norm;
       }
     }
 

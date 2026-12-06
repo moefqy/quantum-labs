@@ -507,24 +507,32 @@ export const BlochSphere = (() => {
 
     if (thetaSlider && !thetaSlider._dragging) {
       const thetaDeg = Math.round((theta * 180) / Math.PI);
-      thetaSlider.value = thetaDeg;
-      if (thetaInput) {
-        thetaInput.value = thetaDeg;
+      if (document.activeElement !== thetaInput) {
+        thetaSlider.value = thetaDeg;
+        if (thetaInput) {
+          thetaInput.value = thetaDeg;
+        }
       }
     }
     if (phiSlider && !phiSlider._dragging) {
-      const phiDeg = Math.round(((phi * 180) / Math.PI + 360) % 360);
-      phiSlider.value = phiDeg;
-      if (phiInput) {
-        phiInput.value = phiDeg;
+      let phiDeg = Math.round(((phi * 180) / Math.PI + 360) % 360);
+      // Preserve explicit 360° when the user sets the slider or input to 360
+      if (phiDeg === 0 && (phiSlider.value === "360" || phiInput?.value === "360")) {
+        phiDeg = 360;
+      }
+      if (document.activeElement !== phiInput) {
+        phiSlider.value = phiDeg;
+        if (phiInput) {
+          phiInput.value = phiDeg;
+        }
       }
     }
 
     // Update ket notation
     const ketEl = el("bex-ket");
     if (ketEl) {
-      // Named state detection
-      const eps = 0.015;
+      // Named state detection (tight ~1.8° cone so θ=81° is not mislabeled as |+⟩)
+      const eps = 0.0005;
       const { x: bx, y: by, z: bz } = currentCoords;
       let ketName = null;
       if (bz > 1 - eps) {

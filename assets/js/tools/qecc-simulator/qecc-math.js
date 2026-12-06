@@ -33,6 +33,7 @@ export const QECCMath = (() => {
   // GF(2) matrix addition: C = A + B mod 2.
   // A and B must have the same dimensions.
   function add(A, B) {
+    if (!A.length || !B.length) return [];
     const m = A.length, n = A[0].length;
     const C = zeros(m, n);
     for (let i = 0; i < m; i++)
@@ -217,7 +218,7 @@ export const QECCMath = (() => {
     const mz = Hz.length;
     const zeroMx = zeros(mx, N);
     const zeroMz = zeros(mz, N);
-    return vstack(hstack(Hx, zeroMz), hstack(zeroMx, Hz));
+    return vstack(hstack(Hx, zeroMx), hstack(zeroMz, Hz));
   }
 
 
@@ -509,6 +510,11 @@ export const QECCMath = (() => {
   //   Z_bar — K × 2N matrix; row i = i-th Z̄ logical operator (symplectic)
 
   function deriveLogicals({ A2, C1, C2, E2 }, r, s, K, N, colPerm) {
+    // K = 0 stabilizer states have no logical qubits
+    if (K === 0) {
+      return { X_bar: [], Z_bar: [], X_bar_st: [], Z_bar_st: [] };
+    }
+
     // Transposed sub-matrices required by the formulas.
     // When s=0, E2 and C1 are empty so transpose() returns []; use zeros() instead
     // to preserve the K dimension needed by the subsequent hstack/add calls.
@@ -995,27 +1001,29 @@ export const QECCMath = (() => {
   //
   // Returns: { n, k, r, s, steps[{type, qubit|control+targets}] }
 
-  function describeEncoderCircuit(n, k, r, s, E2, hx_st, hz_st) {
+  function describeEncoderCircuit(n, k, r, s, E2, hx_st, hz_st, colPerm = null) {
     const steps = [];
+    // Map standard-form qubit index to physical wire index
+    const phys = (q) => (colPerm && colPerm[q] !== undefined ? colPerm[q] : q);
 
     // Phase 1: Map data parities to Z-pivots via E2 block
     for (let i = 0; i < k; i++) {
       const targets = [];
       for (let j = 0; j < s; j++) {
         if (E2[j] && E2[j][i] === 1) {
-          targets.push({ qubit: r + j, pauli: 'X' });
+          targets.push({ qubit: phys(r + j), pauli: 'X' });
         }
       }
       if (targets.length > 0) {
-        steps.push({ type: 'MULTI_CTRL', control: n - k + i, targets });
+        steps.push({ type: 'MULTI_CTRL', control: phys(n - k + i), targets });
       }
     }
 
     // Phase 2: Stabilizer generation from X-pivots
     for (let i = 0; i < r; i++) {
-      steps.push({ type: 'H', qubit: i });
+      steps.push({ type: 'H', qubit: phys(i) });
       if (hx_st[i]?.[i] === 1 && hz_st[i]?.[i] === 1) {
-        steps.push({ type: 'S', qubit: i });
+        steps.push({ type: 'S', qubit: phys(i) });
       }
       
       const targets = [];
@@ -1026,19 +1034,24 @@ export const QECCMath = (() => {
         const z = hz_st[i] ? hz_st[i][j] : 0;
         
         if (x === 1 && z === 1) {
-          targets.push({ qubit: j, pauli: 'Y' });
+          targets.push({ qubit: phys(j), pauli: 'Y' });
         } else if (x === 1) {
-          targets.push({ qubit: j, pauli: 'X' });
+          targets.push({ qubit: phys(j), pauli: 'X' });
         } else if (z === 1) {
-          targets.push({ qubit: j, pauli: 'Z' });
+          targets.push({ qubit: phys(j), pauli: 'Z' });
         }
       }
       if (targets.length > 0) {
-        steps.push({ type: 'MULTI_CTRL', control: i, targets });
+        steps.push({ type: 'MULTI_CTRL', control: phys(i), targets });
       }
     }
 
-    return { n, k, r, s, steps };
+    const dataQubits = [];
+    for (let i = 0; i < k; i++) {
+      dataQubits.push(phys(n - k + i));
+    }
+
+    return { n, k, r, s, steps, dataQubits };
   }
 
   // Enriched syndrome LUT (simulator-ready)
@@ -1168,57 +1181,185 @@ export const QECCMath = (() => {
     return combs;
   }
 
-  // Compute true code distance by finding the minimum weight of a non-trivial logical operator.
-  //   d = min { weight(E) : E in N(S) \ S }
+  // Compute true code distance by finding the minimum weight of a non-trivial logical operator:
+  //   K > 0: d = min { weight(E) : E in N(S) \ S }
+  //   K = 0: d = min { weight(E) : E in S \ {I} }  (stabilizer state distance)
   //
-  // Parameters:
-  //   H_basis - Basis of the stabilizer group (r_total x 2n)
-  //   X_bar   - Logical X operators (K x 2n)
-  //   Z_bar   - Logical Z operators (K x 2n)
+  // Uses RREF-reduced basis (eliminating redundant rows), 32-bit-safe bitmask arithmetic,
+  // and switches automatically between fast Gray-code coset search and weight-increasing
+  // search so large-K codes (e.g. [[16,14,2]], [[16,16,1]]) finish in milliseconds.
   function computeDistance(H_basis, X_bar, Z_bar) {
-    const n = H_basis.length > 0 ? H_basis[0].length / 2 : X_bar[0].length / 2;
-    const K = X_bar.length;
-    
-    if (K === 0) return n;
+    const n =
+      H_basis.length > 0 && H_basis[0]?.length
+        ? H_basis[0].length / 2
+        : X_bar.length > 0 && X_bar[0]?.length
+          ? X_bar[0].length / 2
+          : 0;
+    if (n === 0) return 0;
 
-    const logicalGens = vstack(X_bar, Z_bar);
-    
-    // Generate all stabilizers (trivial logicals)
-    const stabilizers = generateCombinations(H_basis);
-    if (stabilizers.length === 0) {
-      stabilizers.push(new Array(2 * n).fill(0));
+    const K = X_bar.length;
+
+    // Reduce H_basis to linearly independent non-zero rows (prevents redundant-row explosion)
+    const { rref: stabRref, pivotCols } =
+      H_basis.length > 0 ? rrefGF2(H_basis) : { rref: [], pivotCols: [] };
+    const r = pivotCols.length;
+    const stabBasis = stabRref.slice(0, r);
+
+    // Popcount helper for 32-bit unsigned integers
+    const popcount = (x) => {
+      x = x - ((x >>> 1) & 0x55555555);
+      x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+      return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+    };
+
+    // Pack symplectic rows into X and Z bitmasks (valid for n <= 30; app enforces n <= 16)
+    const packRow = (row) => {
+      let vx = 0, vz = 0;
+      for (let q = 0; q < n; q++) {
+        if (row[q]) vx |= 1 << q;
+        if (row[n + q]) vz |= 1 << q;
+      }
+      return [vx, vz];
+    };
+
+    const stabX = new Int32Array(r);
+    const stabZ = new Int32Array(r);
+    for (let i = 0; i < r; i++) {
+      const [vx, vz] = packRow(stabBasis[i]);
+      stabX[i] = vx;
+      stabZ[i] = vz;
     }
-    
-    // Iterate through all 2^(2K) - 1 non-trivial logical cosets
-    const numLogicalCosets = 1 << logicalGens.length;
-    let minDistance = n;
-    
-    for (let i = 1; i < numLogicalCosets; i++) {
-      // Build the representative for this coset
-      const rep = new Array(2 * n).fill(0);
-      for (let j = 0; j < logicalGens.length; j++) {
-        if ((i >> j) & 1) {
-          for (let k = 0; k < 2 * n; k++) {
-            rep[k] ^= logicalGens[j][k];
+
+    // Check if (vx, vz) lies in rowspace(stabBasis) via RREF pivot elimination
+    const isInStabilizer = (vx, vz) => {
+      let rx = vx, rz = vz;
+      for (let i = 0; i < r; i++) {
+        const pc = pivotCols[i];
+        const bit = pc < n ? (rx >>> pc) & 1 : (rz >>> (pc - n)) & 1;
+        if (bit) {
+          rx ^= stabX[i];
+          rz ^= stabZ[i];
+        }
+      }
+      return rx === 0 && rz === 0;
+    };
+
+    // Check if (vx, vz) commutes with every stabilizer generator (belongs to N(S))
+    const commutesWithStabilizers = (vx, vz) => {
+      for (let i = 0; i < r; i++) {
+        const symp = (vx & stabZ[i]) ^ (vz & stabX[i]);
+        if (popcount(symp) & 1) return false;
+      }
+      return true;
+    };
+
+    // Case K = 0 (stabilizer state): minimum weight of a non-identity stabilizer in S \ {I}
+    if (K === 0) {
+      if (r === 0) return n;
+      let minW = n;
+      const total = 1 << r; // r <= n <= 16 -> at most 65,536
+      let curX = 0, curZ = 0, prevGray = 0;
+      for (let i = 1; i < total; i++) {
+        const gray = i ^ (i >>> 1);
+        const bitIdx = 31 - Math.clz32(gray ^ prevGray);
+        curX ^= stabX[bitIdx];
+        curZ ^= stabZ[bitIdx];
+        prevGray = gray;
+        const w = popcount(curX | curZ);
+        if (w > 0 && w < minW) {
+          minW = w;
+          if (minW === 1) return 1;
+        }
+      }
+      return minW;
+    }
+
+    // Trivial zero-stabilizer code: every single-qubit Pauli is a non-trivial logical -> d = 1
+    if (r === 0) return 1;
+
+    // Fast path 1: Exact coset enumeration via Gray code when 2K + r <= 18 (<= 262,144 checks)
+    if (2 * K + r <= 18) {
+      const logicalGens = vstack(X_bar, Z_bar);
+      const numLog = logicalGens.length; // 2K
+      const logX = new Int32Array(numLog);
+      const logZ = new Int32Array(numLog);
+      for (let i = 0; i < numLog; i++) {
+        const [vx, vz] = packRow(logicalGens[i]);
+        logX[i] = vx;
+        logZ[i] = vz;
+      }
+
+      // Precompute all 2^r stabilizers using Gray code
+      const numStab = 1 << r;
+      const allStabX = new Int32Array(numStab);
+      const allStabZ = new Int32Array(numStab);
+      let sx = 0, sz = 0, prevG = 0;
+      for (let i = 1; i < numStab; i++) {
+        const g = i ^ (i >>> 1);
+        const b = 31 - Math.clz32(g ^ prevG);
+        sx ^= stabX[b];
+        sz ^= stabZ[b];
+        prevG = g;
+        allStabX[i] = sx;
+        allStabZ[i] = sz;
+      }
+
+      let minDistance = n;
+      const numCosets = 1 << numLog;
+      let repX = 0, repZ = 0, prevCG = 0;
+      for (let i = 1; i < numCosets; i++) {
+        const cg = i ^ (i >>> 1);
+        const b = 31 - Math.clz32(cg ^ prevCG);
+        repX ^= logX[b];
+        repZ ^= logZ[b];
+        prevCG = cg;
+
+        for (let sIdx = 0; sIdx < numStab; sIdx++) {
+          const w = popcount((repX ^ allStabX[sIdx]) | (repZ ^ allStabZ[sIdx]));
+          if (w < minDistance) {
+            minDistance = w;
+            if (minDistance === 1) return 1;
           }
         }
       }
-      
-      // Check weight of every operator in this coset (rep + S)
-      for (const S of stabilizers) {
-        let w = 0;
-        for (let k = 0; k < n; k++) {
-          if ((rep[k] ^ S[k]) !== 0 || (rep[k + n] ^ S[k + n]) !== 0) {
-            w++;
+      return minDistance;
+    }
+
+    // Fast path 2: Weight-increasing search for E in N(S) \ S (bounded by Quantum Singleton Bound)
+    const maxPossibleD = Math.min(n, Math.floor((n - K) / 2) + 1);
+    // Check whether any non-trivial logical operator exists at weight targetW
+    const hasLogicalOfWeight = (targetW) => {
+      let found = false;
+      // Recursively enumerate Pauli strings of remaining weight rem
+      const dfs = (startQ, rem, vx, vz) => {
+        if (found) return;
+        if (rem === 0) {
+          if (commutesWithStabilizers(vx, vz) && !isInStabilizer(vx, vz)) {
+            found = true;
           }
+          return;
         }
-        if (w < minDistance) {
-          minDistance = w;
+        const limit = n - rem;
+        for (let q = startQ; q <= limit; q++) {
+          const bit = 1 << q;
+          dfs(q + 1, rem - 1, vx | bit, vz);       // X on q
+          if (found) return;
+          dfs(q + 1, rem - 1, vx, vz | bit);       // Z on q
+          if (found) return;
+          dfs(q + 1, rem - 1, vx | bit, vz | bit); // Y on q
+          if (found) return;
         }
+      };
+      dfs(0, targetW, 0, 0);
+      return found;
+    };
+
+    for (let w = 1; w <= maxPossibleD; w++) {
+      if (hasLogicalOfWeight(w)) {
+        return w;
       }
     }
-    
-    return minDistance;
+    return maxPossibleD;
   }
 
 

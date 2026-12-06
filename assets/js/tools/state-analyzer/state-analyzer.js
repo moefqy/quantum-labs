@@ -198,7 +198,12 @@ class StateAnalyzer extends UIComponent {
         if (btn.classList.contains("disabled")) {
           return;
         }
-        this.setState({ q1Gate: btn.dataset.gate });
+        let q0Gate = this.state.q0Gate;
+        let q1Gate = btn.dataset.gate;
+        if (q1Gate.startsWith("CX")) {
+          q0Gate = "I";
+        }
+        this.setState({ q0Gate, q1Gate });
       });
     });
 
@@ -238,25 +243,25 @@ class StateAnalyzer extends UIComponent {
     // Update Q0 Buttons
     this.elements.q0Btns.forEach((b) => {
       const g = b.dataset.gate;
-      b.classList.toggle("selected", q0Gate === g);
-      b.classList.toggle("disabled", is2 && q1Gate === "CX10" && g !== "CX01");
+      const lockedByCX10 = is2 && q1Gate === "CX10";
+      b.classList.toggle("selected", !lockedByCX10 && q0Gate === g);
+      b.classList.toggle("disabled", lockedByCX10 && g !== "CX01");
       if (g === "CX01") {
         b.style.display = is2 ? "flex" : "none";
       }
     });
-    this.elements.gridQ0.classList.toggle(
-      "sa-disabled",
-      is2 && q1Gate === "CX10",
-    );
+    // Keep gridQ0 interactive so CX01 remains clickable when CX10 is selected
+    this.elements.gridQ0.classList.remove("sa-disabled");
 
     // Update Q1 Buttons
     if (is2) {
       this.elements.q1Btns.forEach((b) => {
         const g = b.dataset.gate;
-        b.classList.toggle("selected", q1Gate === g);
-        b.classList.toggle("disabled", q0Gate === "CX01");
+        const lockedByCX01 = q0Gate === "CX01";
+        b.classList.toggle("selected", !lockedByCX01 && q1Gate === g);
+        b.classList.toggle("disabled", lockedByCX01 && g !== "CX10");
       });
-      this.elements.gridQ1.classList.toggle("sa-disabled", q0Gate === "CX01");
+      this.elements.gridQ1.classList.remove("sa-disabled");
       this.elements.q1Hint.innerHTML =
         q0Gate === "CX01" || q1Gate === "CX10"
           ? '<small class="sa-hint">CNOT spans both qubits.</small>'
@@ -306,6 +311,13 @@ class StateAnalyzer extends UIComponent {
     this.renderStep3(outVec, is2);
   }
 
+  // Format gate key as proper LaTeX symbol (e.g. Sdg -> \mathbf{S}^\dagger)
+  gateTex(gate) {
+    if (gate === "Sdg") return "\\mathbf{S}^\\dagger";
+    if (gate === "Tdg") return "\\mathbf{T}^\\dagger";
+    return `\\mathbf{${gate}}`;
+  }
+
   // Render circuit visualization
   renderCircuit(is2, isCNOT, q0Gate, q1Gate) {
     const el = this.elements.circuit;
@@ -314,7 +326,7 @@ class StateAnalyzer extends UIComponent {
       html += `
         <div class="sa-wire-row">
           <span class="sa-wire-label">${GateMath.toHTML("|q_0\\rangle")}</span>
-          <div class="sa-wire-line"><div class="sa-wire-gate">${GateMath.toHTML(`\\mathbf{${q0Gate}}`)}</div></div>
+          <div class="sa-wire-line"><div class="sa-wire-gate">${GateMath.toHTML(this.gateTex(q0Gate))}</div></div>
         </div>`;
     } else if (isCNOT) {
       const ctrlOnTop = q0Gate === "CX01";
@@ -335,11 +347,11 @@ class StateAnalyzer extends UIComponent {
       html += `
         <div class="sa-wire-row">
           <span class="sa-wire-label">${GateMath.toHTML("|q_0\\rangle")}</span>
-          <div class="sa-wire-line"><div class="sa-wire-gate">${GateMath.toHTML(`\\mathbf{${q0Gate}}`)}</div></div>
+          <div class="sa-wire-line"><div class="sa-wire-gate">${GateMath.toHTML(this.gateTex(q0Gate))}</div></div>
         </div>
         <div class="sa-wire-row">
           <span class="sa-wire-label">${GateMath.toHTML("|q_1\\rangle")}</span>
-          <div class="sa-wire-line"><div class="sa-wire-gate">${GateMath.toHTML(`\\mathbf{${q1Gate}}`)}</div></div>
+          <div class="sa-wire-line"><div class="sa-wire-gate">${GateMath.toHTML(this.gateTex(q1Gate))}</div></div>
         </div>`;
     }
     el.innerHTML = html;
@@ -354,12 +366,10 @@ class StateAnalyzer extends UIComponent {
         const elRect = el.getBoundingClientRect();
         const dotRect = dot.getBoundingClientRect();
         const gateRect = gate.getBoundingClientRect();
-        const top =
-          Math.min(dotRect.top, gateRect.top) + dotRect.height / 2 - elRect.top;
-        const bottom =
-          Math.max(dotRect.bottom, gateRect.bottom) -
-          gateRect.height / 2 -
-          elRect.top;
+        const dotCenterY = dotRect.top + dotRect.height / 2 - elRect.top;
+        const gateCenterY = gateRect.top + gateRect.height / 2 - elRect.top;
+        const top = Math.min(dotCenterY, gateCenterY);
+        const bottom = Math.max(dotCenterY, gateCenterY);
         const left = dotRect.left + dotRect.width / 2 - elRect.left;
         const conn = document.createElement("div");
         conn.className = "sa-wire-conn";
@@ -434,17 +444,19 @@ class StateAnalyzer extends UIComponent {
   ) {
     const el = this.elements.step2;
     let html = '<div class="sa-math-row">';
+    const q0Tex = this.gateTex(q0Gate);
+    const q1Tex = this.gateTex(q1Gate);
     if (!is2) {
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(`\\mathbf{${q0Gate}}`)} Gate</span><div class="sa-math-content" id="sa-s2a"></div></div>`;
+      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q0Tex)} Gate</span><div class="sa-math-content" id="sa-s2a"></div></div>`;
       html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML("|\\psi_{out}\\rangle = \\mathbf{U} \\cdot |\\psi_{in}\\rangle")}</span><div class="sa-math-content" id="sa-s2b"></div></div>`;
     } else if (isCNOT) {
       const label = q0Gate === "CX01" ? "CNOT (q₀ → q₁)" : "CNOT (q₁ → q₀)";
       html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${label}</span><div class="sa-math-content" id="sa-s2a"></div></div>`;
       html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML("|\\psi_{out}\\rangle = \\mathbf{U} \\cdot |\\psi_{in}\\rangle")}</span><div class="sa-math-content" id="sa-s2b"></div></div>`;
     } else {
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(`\\mathbf{${q0Gate}}`)} Gate</span><div class="sa-math-content" id="sa-s2a"></div></div>`;
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(`\\mathbf{${q1Gate}}`)} Gate</span><div class="sa-math-content" id="sa-s2a2"></div></div>`;
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(`\\mathbf{${q0Gate}}`)} ⊗ ${GateMath.toHTML(`\\mathbf{${q1Gate}}`)} Tensor Product</span><div class="sa-math-content" id="sa-s2t"></div></div>`;
+      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q0Tex)} Gate</span><div class="sa-math-content" id="sa-s2a"></div></div>`;
+      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q1Tex)} Gate</span><div class="sa-math-content" id="sa-s2a2"></div></div>`;
+      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q0Tex)} ⊗ ${GateMath.toHTML(q1Tex)} Tensor Product</span><div class="sa-math-content" id="sa-s2t"></div></div>`;
       html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML("|\\psi_{out}\\rangle = \\mathbf{U} \\cdot |\\psi_{in}\\rangle")}</span><div class="sa-math-content" id="sa-s2b"></div></div>`;
     }
     html += "</div>";
@@ -453,7 +465,7 @@ class StateAnalyzer extends UIComponent {
     if (!is2) {
       const M = this.to2D(gateAFlat);
       GateMath.renderLatex(
-        `\\mathbf{U} = \\mathbf{${q0Gate}} = ${GateMath.matrixToLatex(M)}`,
+        `\\mathbf{U} = ${q0Tex} = ${GateMath.matrixToLatex(M)}`,
         el.querySelector("#sa-s2a"),
         true,
       );
@@ -467,17 +479,17 @@ class StateAnalyzer extends UIComponent {
       const Ma = this.to2D(gateAFlat);
       const Mb = this.to2D(gateBFlat);
       GateMath.renderLatex(
-        `\\mathbf{${q0Gate}} = ${GateMath.matrixToLatex(Ma)}`,
+        `${q0Tex} = ${GateMath.matrixToLatex(Ma)}`,
         el.querySelector("#sa-s2a"),
         true,
       );
       GateMath.renderLatex(
-        `\\mathbf{${q1Gate}} = ${GateMath.matrixToLatex(Mb)}`,
+        `${q1Tex} = ${GateMath.matrixToLatex(Mb)}`,
         el.querySelector("#sa-s2a2"),
         true,
       );
       GateMath.renderLatex(
-        `\\mathbf{U} = \\mathbf{${q0Gate}} \\otimes \\mathbf{${q1Gate}} = ${GateMath.matrixToLatex(U)}`,
+        `\\mathbf{U} = ${q0Tex} \\otimes ${q1Tex} = ${GateMath.matrixToLatex(U)}`,
         el.querySelector("#sa-s2t"),
         true,
       );
