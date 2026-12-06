@@ -133,14 +133,14 @@
 }
 
 /* Buttons */
-[data-theme="light"] .btn:not(.btn-primary):not(.btn-success):not(.btn-danger) {
+[data-theme="light"] .btn:not(.btn-primary):not(.btn-success):not(.btn-danger):not(.btn-outline) {
   color: var(--bone);
   background: var(--graphite);
   border-color: var(--wire);
 }
 
 /* Btn */
-[data-theme="light"] .btn:not(.btn-primary):not(.btn-success):not(.btn-danger):hover {
+[data-theme="light"] .btn:not(.btn-primary):not(.btn-success):not(.btn-danger):not(.btn-outline):hover {
   background: var(--steel);
 }
 
@@ -260,12 +260,12 @@
   background: var(--ember);
   border-color: var(--flame);
 }
-[data-theme="light"] .placed-gate.multi-gate,
-[data-theme="light"] .placed-gate.multi-gate:hover {
+[data-theme="light"] .placed-gate.multi-gate:not(.box-target):not(.cz-target),
+[data-theme="light"] .placed-gate.multi-gate:not(.box-target):not(.cz-target):hover {
   background: transparent;
   border-color: transparent;
 }
-[data-theme="light"] .placed-gate.multi-gate.selected {
+[data-theme="light"] .placed-gate.multi-gate:not(.box-target):not(.cz-target).selected {
   background: transparent;
   border-color: transparent;
 }

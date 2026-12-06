@@ -109,10 +109,11 @@ export const QECCBlockModal = (() => {
     const columns = steps.map(step => [step]);
     
     const numCols = columns.length;
+    const gateColsTrack = numCols > 0 ? ` repeat(${numCols}, 40px)` : "";
 
     let html = `
       <div class="qecc-modal-section qecc-modal-section--center-scroll">
-        <div class="sc-grid" style="grid-template-columns: auto 20px repeat(${numCols}, 40px) 20px 10px auto; grid-template-rows: 36px repeat(${n}, 28px) 20px auto;">
+        <div class="sc-grid" style="grid-template-columns: auto 20px${gateColsTrack} 20px 10px auto; grid-template-rows: 36px repeat(${n}, 28px) 20px auto;">
     `;
     
     // Left Labels (physical wire order q_0..q_{n-1}: data qubits are |\psi>, ancillas are |0>)

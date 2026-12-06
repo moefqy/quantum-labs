@@ -320,6 +320,8 @@ export const CircuitRenderer = (() => {
             connector.classList.add("classical");
           }
           connector.dataset.step = s;
+          connector.dataset.qubit = minQ;
+          connector.dataset.qubits = JSON.stringify(cell.linkedQubits);
           const span = GateSymbolRenderer.computeConnectorSpan({
             mode: "measured",
             topRect,

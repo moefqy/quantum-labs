@@ -385,14 +385,15 @@ export const EntanglementMath = (() => {
     const condA_givenB = sAB - sB;
     const condB_givenA = sAB - sA;
 
-    // Entanglement is detected when mutual information is significant.
-    // For a product state, I(A:B) ≈ 0; for a Bell pair, I(A:B) = 2.
-    const isEntangled = mutualInfo > 0.01;
-
-    // Entanglement degree from 0 (separable) to 1 (maximally entangled)
-    // Based on mutual information: I(A:B) ranges from 0 to 2 for a qubit pair.
-    const entanglementDegree = Math.min(1, Math.max(0, mutualInfo / 2));
+    // Peres-Horodecki PPT criterion is exact for 2x2 qubit pairs;
+    // mutual information alone can be positive for classically correlated separable pairs (e.g. GHZ reduced pairs).
     const pptEntangled = isPPTEntangled(rhoAB);
+    const hasCorrelation = mutualInfo > 0.01;
+    const isEntangled = pptEntangled;
+
+    // Correlation strength from 0 to 1 based on mutual information I(A:B) in [0, 2]
+    const correlationDegree = Math.min(1, Math.max(0, mutualInfo / 2));
+    const entanglementDegree = pptEntangled ? correlationDegree : 0;
 
     return {
       sA: sA.toFixed(3),
@@ -402,7 +403,9 @@ export const EntanglementMath = (() => {
       condA_givenB: condA_givenB.toFixed(3),
       condB_givenA: condB_givenA.toFixed(3),
       isEntangled,
+      hasCorrelation,
       entanglementDegree,
+      correlationDegree,
       pptEntangled,
     };
   }

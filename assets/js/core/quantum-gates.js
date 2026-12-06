@@ -127,6 +127,187 @@ export const QuantumGates = (() => {
     };
   }
 
+  // Parse a complex matrix entry expression into [re, im]
+  function parseComplexEntry(expr) {
+    if (typeof expr === "number") {
+      return Number.isFinite(expr) ? [expr, 0] : null;
+    }
+    if (Array.isArray(expr) && expr.length === 2) {
+      const re = Number(expr[0]);
+      const im = Number(expr[1]);
+      return Number.isFinite(re) && Number.isFinite(im) ? [re, im] : null;
+    }
+    const s = String(expr ?? "").trim().replace(/π/g, "pi");
+    if (!s) {
+      return null;
+    }
+
+    const tokens = [];
+    let pos = 0;
+    while (pos < s.length) {
+      const ch = s[pos];
+      if (/\s/.test(ch)) {
+        pos++;
+        continue;
+      }
+      if (/[0-9.]/.test(ch)) {
+        let numStr = "";
+        let dots = 0;
+        while (pos < s.length && /[0-9.]/.test(s[pos])) {
+          if (s[pos] === ".") dots++;
+          numStr += s[pos++];
+        }
+        if (dots > 1 || numStr === ".") return null;
+        if (pos < s.length && (s[pos] === "e" || s[pos] === "E")) {
+          let ep = pos + 1;
+          if (ep < s.length && (s[ep] === "+" || s[ep] === "-")) ep++;
+          if (ep < s.length && /[0-9]/.test(s[ep])) {
+            numStr += s[pos++];
+            if (s[pos] === "+" || s[pos] === "-") numStr += s[pos++];
+            while (pos < s.length && /[0-9]/.test(s[pos])) numStr += s[pos++];
+          }
+        }
+        const num = parseFloat(numStr);
+        if (!Number.isFinite(num)) return null;
+        tokens.push({ type: "NUM", value: num });
+        continue;
+      }
+      if (/[a-zA-Z_]/.test(ch)) {
+        let id = "";
+        while (pos < s.length && /[a-zA-Z0-9_]/.test(s[pos])) id += s[pos++];
+        tokens.push({ type: "ID", value: id.toLowerCase() });
+        continue;
+      }
+      if ("+-*/^()".includes(ch)) {
+        if (ch === "*" && s[pos + 1] === "*") {
+          tokens.push({ type: "OP", value: "^" });
+          pos += 2;
+        } else {
+          tokens.push({ type: ch === "(" ? "LP" : ch === ")" ? "RP" : "OP", value: ch });
+          pos++;
+        }
+        continue;
+      }
+      return null;
+    }
+
+    const norm = [];
+    const fns = new Set(["sqrt", "exp", "cos", "sin"]);
+    for (let i = 0; i < tokens.length; i++) {
+      const c = tokens[i];
+      norm.push(c);
+      const n = tokens[i + 1];
+      if (!n) continue;
+      const cVal = c.type === "NUM" || c.type === "RP" || (c.type === "ID" && ["i", "pi", "e"].includes(c.value));
+      const nVal = n.type === "NUM" || n.type === "ID" || n.type === "LP";
+      if (cVal && nVal && !(c.type === "ID" && fns.has(c.value) && n.type === "LP")) {
+        norm.push({ type: "OP", value: "*" });
+      }
+    }
+
+    let idx = 0;
+    const peek = () => norm[idx] || null;
+    const eat = (v) => {
+      const t = peek();
+      if (!t || (v && t.value !== v)) return null;
+      idx++;
+      return t;
+    };
+    const parseAdd = () => {
+      let left = parseMul();
+      if (!left) return null;
+      while (peek() && (peek().value === "+" || peek().value === "-")) {
+        const op = eat().value;
+        const right = parseMul();
+        if (!right) return null;
+        left = op === "+" ? [left[0] + right[0], left[1] + right[1]] : [left[0] - right[0], left[1] - right[1]];
+      }
+      return left;
+    };
+    const parseMul = () => {
+      let left = parseUnary();
+      if (!left) return null;
+      while (peek() && (peek().value === "*" || peek().value === "/")) {
+        const op = eat().value;
+        const right = parseUnary();
+        if (!right) return null;
+        if (op === "*") {
+          left = cmul(left[0], left[1], right[0], right[1]);
+        } else {
+          const d = right[0] * right[0] + right[1] * right[1];
+          if (d < 1e-18) return null;
+          left = [(left[0] * right[0] + left[1] * right[1]) / d, (left[1] * right[0] - left[0] * right[1]) / d];
+        }
+      }
+      return left;
+    };
+    const parseUnary = () => {
+      if (peek()?.value === "+") { eat(); return parseUnary(); }
+      if (peek()?.value === "-") { eat(); const v = parseUnary(); return v ? [-v[0], -v[1]] : null; }
+      return parsePow();
+    };
+    const parsePow = () => {
+      const left = parseAtom();
+      if (!left) return null;
+      if (peek()?.value === "^") {
+        eat();
+        const right = parseUnary();
+        if (!right) return null;
+        if (Math.abs(left[0] - Math.E) < 1e-12 && Math.abs(left[1]) < 1e-12) {
+          const ea = Math.exp(right[0]);
+          return [ea * Math.cos(right[1]), ea * Math.sin(right[1])];
+        }
+        const r = Math.hypot(left[0], left[1]);
+        if (r < 1e-18) return [0, 0];
+        const ln = [Math.log(r), Math.atan2(left[1], left[0])];
+        const p = cmul(right[0], right[1], ln[0], ln[1]);
+        const er = Math.exp(p[0]);
+        return [er * Math.cos(p[1]), er * Math.sin(p[1])];
+      }
+      return left;
+    };
+    const parseAtom = () => {
+      const t = peek();
+      if (!t) return null;
+      if (t.type === "NUM") { eat(); return [t.value, 0]; }
+      if (t.type === "LP") {
+        eat("(");
+        const v = parseAdd();
+        return v && eat(")") ? v : null;
+      }
+      if (t.type === "ID") {
+        eat();
+        if (t.value === "i") return [0, 1];
+        if (t.value === "pi") return [Math.PI, 0];
+        if (t.value === "e") return [Math.E, 0];
+        if (fns.has(t.value) && eat("(")) {
+          const a = parseAdd();
+          if (!a || !eat(")")) return null;
+          if (t.value === "sqrt") {
+            const r = Math.sqrt(Math.hypot(a[0], a[1]));
+            const th = Math.atan2(a[1], a[0]) / 2;
+            return [r * Math.cos(th), r * Math.sin(th)];
+          }
+          if (t.value === "exp") {
+            const ea = Math.exp(a[0]);
+            return [ea * Math.cos(a[1]), ea * Math.sin(a[1])];
+          }
+          if (t.value === "cos") {
+            return [Math.cos(a[0]) * Math.cosh(a[1]), -Math.sin(a[0]) * Math.sinh(a[1])];
+          }
+          return [Math.sin(a[0]) * Math.cosh(a[1]), Math.cos(a[0]) * Math.sinh(a[1])];
+        }
+      }
+      return null;
+    };
+
+    const res = parseAdd();
+    if (!res || idx !== norm.length || !Number.isFinite(res[0]) || !Number.isFinite(res[1])) {
+      return null;
+    }
+    return res;
+  }
+
   // U_mat: Custom 2x2 Unitary Matrix Gate
   function _U_mat(param) {
     // Default matrix matches the initial UI matrix: Pauli X [ [0,0], [1,0], [1,0], [0,0] ]
@@ -163,6 +344,11 @@ export const QuantumGates = (() => {
           }
           return [0, 0];
         });
+      } else if (Array.isArray(p.raw) && p.raw.length === 4) {
+        const parsed = p.raw.map(parseComplexEntry);
+        if (parsed.every(Boolean)) {
+          mat = parsed;
+        }
       }
     } catch (e) {
       // fallback to default mat
@@ -726,7 +912,9 @@ export const QuantumGates = (() => {
         const q = qubits[0] < numQubits ? qubits[0] : qubits[1];
         const c = qubits[0] >= numQubits ? qubits[0] : qubits[1];
         const res = QuantumMath.measure(state, q);
-        cbits[c - numQubits] = res;
+        if (c != null && c >= numQubits) {
+          cbits[c - numQubits] = res;
+        }
         return res; // engine records this as a measurement result
       },
     },

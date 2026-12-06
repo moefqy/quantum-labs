@@ -2,9 +2,15 @@
   "cleanUrls": true,
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
+    { "source": "/home", "destination": "/index.html" },
+    { "source": "/home/", "destination": "/index.html" },
     { "source": "/simulator", "destination": "/index.html" },
-    { "source": "/docs", "destination": "/index.html" },
+    { "source": "/simulator/", "destination": "/index.html" },
     { "source": "/examples", "destination": "/index.html" },
-    { "source": "/about", "destination": "/index.html" }
+    { "source": "/examples/", "destination": "/index.html" },
+    { "source": "/documentation", "destination": "/index.html" },
+    { "source": "/documentation/", "destination": "/index.html" },
+    { "source": "/about", "destination": "/index.html" },
+    { "source": "/about/", "destination": "/index.html" }
   ]
 }

@@ -13,14 +13,23 @@ export const QECCSerializer = {
     
     let shouldAnalyze = false;
 
+    // Clear previous textarea values so switching presets or URL params leaves no stale input
+    if (simulator.elements.hInput) simulator.elements.hInput.value = "";
+    if (simulator.elements.hxInput) simulator.elements.hxInput.value = "";
+    if (simulator.elements.hzInput) simulator.elements.hzInput.value = "";
+
     if (pcm && (pcm === 'gf2' || pcm === 'gf4')) {
       const fmtBtn = simulator.container.querySelector(`[data-fmt="${pcm}"]`);
-      if (fmtBtn) fmtBtn.click();
+      if (fmtBtn && !fmtBtn.disabled && !fmtBtn.classList.contains("disabled")) {
+        fmtBtn.click();
+      }
     }
     
     if (type && QECCMath.CODE_TYPES[type]) {
       const typeBtn = simulator.container.querySelector(`[data-gate="${type}"]`);
-      if (typeBtn) typeBtn.click();
+      if (typeBtn && !typeBtn.disabled && !typeBtn.classList.contains("disabled")) {
+        typeBtn.click();
+      }
     }
 
     if (h && simulator.state.inputFormat === 'gf4') {
@@ -30,6 +39,7 @@ export const QECCSerializer = {
       if (simulator.state.codeType === "dual-css") {
         if (hx) {
           if (simulator.elements.hxInput) simulator.elements.hxInput.value = hx;
+          simulator.handleHxInput?.();
           shouldAnalyze = true;
         }
       } else {

@@ -6,6 +6,8 @@ import { Icons } from "../ui/ui-icons.js";
 export const HomePage = (() => {
   "use strict";
 
+  let activeRafId = null;
+
   // Renders the Home page landing content and initializes the background canvas animation.
   function render(container) {
     container.innerHTML = `
@@ -144,8 +146,20 @@ export const HomePage = (() => {
       return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     };
 
+    // Cancel any previous hero animation loop before starting a new one
+    if (activeRafId !== null) {
+      cancelAnimationFrame(activeRafId);
+      activeRafId = null;
+    }
+
     // Animation loop
     function frame() {
+      // Stop animating once the Home canvas has been unmounted by route navigation
+      if (!document.body.contains(canvas)) {
+        activeRafId = null;
+        return;
+      }
+
       const actualTheme =
         document.documentElement.getAttribute("data-theme") || "dark";
       if (currentTheme !== actualTheme) {
@@ -258,7 +272,7 @@ export const HomePage = (() => {
         }
       }
 
-      requestAnimationFrame(frame);
+      activeRafId = requestAnimationFrame(frame);
     }
 
     frame();

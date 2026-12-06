@@ -49,17 +49,20 @@ export const MiniCircuitRenderer = (() => {
 
   // Renders a compact, mini interactive circuit grid
   function render(container, state, editor) {
-    const { numQubits, steps, pendingMulti } = state;
+    const { numQubits, steps, pendingMulti, showAddStep = true } = state;
     if (!container) {
       return;
     }
 
-    let html = `<div class="et-grid" style="--et-steps:${steps.length + 1};--et-qubits:${numQubits};">`;
+    const totalCols = steps.length + (showAddStep ? 1 : 0);
+    let html = `<div class="et-grid" style="--et-steps:${totalCols};--et-qubits:${numQubits};">`;
     html += "<div class=\"et-grid-corner\"></div>";
     for (let s = 0; s < steps.length; s++) {
       html += `<div class="et-col-head">${GateMath.toHTML(`T_{${s + 1}}`)}</div>`;
     }
-    html += "<div class=\"et-col-head add-step-btn\" title=\"Add Step\">+</div>";
+    if (showAddStep) {
+      html += "<div class=\"et-col-head add-step-btn\" title=\"Add Step\">+</div>";
+    }
 
     // Render the grid cells
     for (let q = 0; q < numQubits; q++) {
@@ -157,7 +160,9 @@ export const MiniCircuitRenderer = (() => {
 
         html += "</div>";
       }
-      html += "<div class=\"et-cell empty\"></div>";
+      if (showAddStep) {
+        html += "<div class=\"et-cell empty\"></div>";
+      }
     }
     html += "</div>";
     container.innerHTML = html;

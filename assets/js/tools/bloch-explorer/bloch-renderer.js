@@ -3,6 +3,7 @@
 // Operates as a standalone state engine with its own qubit state.
 
 import { BlochMath } from "./bloch-math.js";
+import { EventBus } from "../../core/event-bus.js";
 import { GateMath } from "../../core/math-renderer.js";
 import { QuantumGates } from "../../core/quantum-gates.js";
 
@@ -12,6 +13,7 @@ export const BlochSphere = (() => {
   // State Management
   // Canvas and context
   let canvas, ctx;
+  let _cleanupListeners = null;
   let rotX = -0.4; // camera rotation
   let rotY = 0.6;
   let isDragging = false;
@@ -227,41 +229,73 @@ export const BlochSphere = (() => {
   // Canvas / Rendering
   // Initialize 2D canvas context and bind mouse dragging events for 3D rotation.
   function init(canvasId) {
+    if (_cleanupListeners) {
+      _cleanupListeners();
+    }
+
     canvas = document.getElementById(canvasId || "bloch-canvas");
     if (!canvas) {
       return;
     }
     ctx = canvas.getContext("2d");
 
-    canvas.addEventListener("mousedown", (e) => {
+    // Start pointer drag tracking on the Bloch canvas
+    const onMouseDown = (e) => {
       isDragging = true;
       lastMouse = { x: e.clientX, y: e.clientY };
-    });
+    };
 
-    window.addEventListener("mousemove", (e) => {
+    // Rotate camera angles while dragging the Bloch sphere
+    const onMouseMove = (e) => {
       if (!isDragging) {
         return;
       }
       const dx = e.clientX - lastMouse.x;
       const dy = e.clientY - lastMouse.y;
       rotY += dx * 0.008;
-      rotX += dy * 0.008;
+      rotX -= dy * 0.008;
       rotX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, rotX));
       lastMouse = { x: e.clientX, y: e.clientY };
       draw();
-    });
+    };
 
-    window.addEventListener("mouseup", () => {
+    // End drag state when pointer is released
+    const onMouseUp = () => {
       isDragging = false;
-    });
+    };
 
     const observer = new ResizeObserver(() => {
       resizeCanvas();
       draw();
     });
+
+    // Clean up global listeners and resize observer when Bloch Explorer closes or re-inits
+    const cleanup = () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      EventBus.off("tool:closed", onToolClosed);
+      observer.disconnect();
+      isDragging = false;
+      if (_cleanupListeners === cleanup) {
+        _cleanupListeners = null;
+      }
+    };
+
+    // Tear down listeners when the Bloch Explorer modal closes
+    const onToolClosed = (toolId) => {
+      if (!toolId || toolId === "bloch-explorer") {
+        cleanup();
+      }
+    };
+
+    canvas.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    EventBus.on("tool:closed", onToolClosed);
     if (canvas.parentElement) {
       observer.observe(canvas.parentElement);
     }
+    _cleanupListeners = cleanup;
 
     resizeCanvas();
     _computeCoords();

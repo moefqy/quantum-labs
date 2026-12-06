@@ -1,6 +1,8 @@
 // QUANTUM LABS — Router
 // Clean URLs via pushState. Works with GitHub Pages 404.html redirect.
 
+import { EventBus } from "./core/event-bus.js";
+
 export const Router = (() => {
   "use strict";
 
@@ -26,8 +28,11 @@ export const Router = (() => {
   function init(containerId) {
     pageContainer = document.getElementById(containerId);
 
-    // Handle browser back/forward
-    window.addEventListener("popstate", handleRoute);
+    // Handle browser back/forward — close any open tool modal before routing
+    window.addEventListener("popstate", () => {
+      EventBus.emit("router:popstate");
+      handleRoute();
+    });
 
     // Intercept all internal link clicks
     document.addEventListener("click", (e) => {

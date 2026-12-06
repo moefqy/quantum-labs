@@ -237,13 +237,7 @@ class EntanglementTracker extends UIComponent {
       });
     });
 
-    // CircuitEditor handles palette click (gate select) and drag-and-drop.
-    // We also keep a palette click listener to update ET state for hint rendering.
-    this.elements.paletteBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this.setState({ selectedGate: btn.dataset.gate });
-      });
-    });
+    // CircuitEditor manages palette selection & drag-and-drop and syncs ET state via onSelectChange.
 
     if (this._cleanupBindings) {
       this._cleanupBindings();
@@ -329,6 +323,9 @@ class EntanglementTracker extends UIComponent {
         gridContainer,
         paletteContainer,
         paletteSelector: ".et-palette-btn",
+        onSelectChange: (gate) => {
+          this.setState({ selectedGate: gate });
+        },
         getGateInfo: (gate) => {
           const g = ET_PALETTE_GATES.find((p) => p.gate === gate);
           if (!g) {
@@ -609,6 +606,7 @@ class EntanglementTracker extends UIComponent {
         numQubits: this.state.numQubits,
         steps: this.state.steps,
         pendingMulti: this.etPending,
+        showAddStep: false,
       },
       this.editor,
     );
@@ -670,19 +668,22 @@ class EntanglementTracker extends UIComponent {
       if (!p1 || !p2) {
         continue;
       }
-      const deg = pair.entanglementDegree;
+      const deg = pair.isEntangled ? pair.entanglementDegree : pair.correlationDegree;
       if (deg < 0.01) {
         continue;
       }
 
-      const alpha = 0.15 + deg * 0.75;
-      const lineWidth = 1 + deg * 3;
+      const alpha = pair.isEntangled ? 0.15 + deg * 0.75 : 0.25 + deg * 0.4;
+      const lineWidth = pair.isEntangled ? 1 + deg * 3 : 1.5;
 
       ctx.save();
       ctx.beginPath();
+      if (!pair.isEntangled) {
+        ctx.setLineDash([5, 5]);
+      }
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
-      ctx.strokeStyle = hexToRgba(hexEmber, alpha);
+      ctx.strokeStyle = hexToRgba(pair.isEntangled ? hexEmber : hexAsh, alpha);
       ctx.lineWidth = lineWidth;
       ctx.stroke();
       ctx.restore();
@@ -703,7 +704,7 @@ class EntanglementTracker extends UIComponent {
         const shift = 36;
         const rx = mx + nx * shift;
         const ry = my + ny * shift;
-        const color = hexToRgba(hexEmber, Math.min(1, alpha + 0.2));
+        const color = hexToRgba(pair.isEntangled ? hexEmber : hexAsh, Math.min(1, alpha + 0.2));
         overlaysHtml += `<div class="et-web-label et-web-tether-lbl" style="left:${rx}px;top:${ry}px;color:${color};">I=${pair.mutualInfo}</div>`;
       }
     }
@@ -798,19 +799,29 @@ class EntanglementTracker extends UIComponent {
 
     let html = "";
     for (const p of pairs) {
-      const isNegCond = parseFloat(p.condA_givenB) < -0.005;
+      const isNegCondA = parseFloat(p.condA_givenB) < -0.005;
+      const isNegCondB = parseFloat(p.condB_givenA) < -0.005;
+      const isNegCond = isNegCondA || isNegCondB;
       let statusLabel = "SEPARABLE";
       let statusClass = "et-status-pure";
 
-      if (p.isEntangled) {
+      if (p.isEntangled || isNegCond) {
         statusClass = "et-status-entangled";
-        if (p.entanglementDegree > 0.99 && p.pptEntangled) {
-          statusLabel = "BELL PAIR";
-        } else if (p.pptEntangled || isNegCond) {
-          statusLabel = "ENTANGLED";
-        } else {
-          statusLabel = "CORRELATED";
-        }
+        statusLabel =
+          p.entanglementDegree > 0.99 && p.pptEntangled
+            ? "BELL PAIR"
+            : "ENTANGLED";
+      } else if (p.hasCorrelation) {
+        statusClass = "et-status-correlated";
+        statusLabel = "CORRELATED";
+      }
+
+      const negTerms = [];
+      if (isNegCondA) {
+        negTerms.push(GateMath.toHTML(`S(q_{${p.qA}}|q_{${p.qB}}) = ${p.condA_givenB}`));
+      }
+      if (isNegCondB) {
+        negTerms.push(GateMath.toHTML(`S(q_{${p.qB}}|q_{${p.qA}}) = ${p.condB_givenA}`));
       }
 
       const accId = `et-acc-pair-${p.qA}-${p.qB}`;
@@ -840,10 +851,10 @@ class EntanglementTracker extends UIComponent {
             <div class="et-metric"><span class="et-metric-label">${GateMath.toHTML(`S(q_{${p.qB}})`)}</span><span class="et-metric-value">${p.sB}</span></div>
             <div class="et-metric"><span class="et-metric-label">${GateMath.toHTML(`S(q_{${p.qA}},q_{${p.qB}})`)}</span><span class="et-metric-value">${p.sAB}</span></div>
             <div class="et-metric"><span class="et-metric-label">${GateMath.toHTML(`I(q_{${p.qA}}:q_{${p.qB}})`)}</span><span class="et-metric-value">${p.mutualInfo}</span></div>
-            <div class="et-metric ${isNegCond ? "et-metric--negative" : ""}"><span class="et-metric-label">${GateMath.toHTML(`S(q_{${p.qA}}|q_{${p.qB}})`)}</span><span class="et-metric-value">${p.condA_givenB}</span></div>
-            <div class="et-metric ${parseFloat(p.condB_givenA) < -0.005 ? "et-metric--negative" : ""}"><span class="et-metric-label">${GateMath.toHTML(`S(q_{${p.qB}}|q_{${p.qA}})`)}</span><span class="et-metric-value">${p.condB_givenA}</span></div>
+            <div class="et-metric ${isNegCondA ? "et-metric--negative" : ""}"><span class="et-metric-label">${GateMath.toHTML(`S(q_{${p.qA}}|q_{${p.qB}})`)}</span><span class="et-metric-value">${p.condA_givenB}</span></div>
+            <div class="et-metric ${isNegCondB ? "et-metric--negative" : ""}"><span class="et-metric-label">${GateMath.toHTML(`S(q_{${p.qB}}|q_{${p.qA}})`)}</span><span class="et-metric-value">${p.condB_givenA}</span></div>
           </div>
-          ${isNegCond ? `<div class="et-quantum-alert">Negative conditional entropy detected: ${GateMath.toHTML(`S(q_{${p.qA}}|q_{${p.qB}}) = ${p.condA_givenB}`)}. This is a purely quantum signature (impossible classically) that proves these two qubits are <strong>strictly entangled</strong>, not just correlated.</div>` : ""}
+          ${isNegCond ? `<div class="et-quantum-alert">Negative conditional entropy detected: ${negTerms.join(" and ")}. This is a purely quantum signature (impossible classically) that proves these two qubits are <strong>strictly entangled</strong>, not just correlated.</div>` : ""}
           ${rdmHtml}
       `,
         false,

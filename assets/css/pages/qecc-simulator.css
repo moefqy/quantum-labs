@@ -1,6 +1,7 @@
 /* QUANTUM LABS — QECC Simulator */
 
-.app-shell {
+/* Scope results panel width override to QECC Simulator only */
+.qecc-app-shell {
   --results-width: 380px;
 }
 /* Left: Controls */
@@ -375,15 +376,14 @@
 
 /* Code Params Block */
 .qecc-center-bottom {
-  position: absolute;
-  bottom: var(--sp-4);
-  left: 50%;
-  transform: translateX(-50%);
+  margin-top: auto;
+  padding-top: var(--sp-4);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0;
   width: 100%;
+  flex-shrink: 0;
 }
 
 .qecc-params-block {
@@ -674,7 +674,7 @@
 /* X → danger (red) */
 .qecc-pauli--x {
   color: var(--danger);
-  background: var(--danger-08);
+  background: var(--danger-15);
 }
 
 /* Y → success (green) */
@@ -856,7 +856,7 @@
   list-style-type: none;
   margin: var(--sp-2) 0 var(--sp-6) 0;
   padding: 0;
-  color: var(--text-200);
+  color: var(--chalk);
   line-height: 2;
   font-size: var(--text-sm);
 }
@@ -872,7 +872,7 @@
   list-style-type: none;
   margin: 0;
   padding: 0 0 0 var(--sp-5);
-  color: var(--text-200);
+  color: var(--chalk);
   line-height: 2.2;
   font-size: var(--text-sm);
 }
@@ -1257,7 +1257,7 @@
   height: 1px;
   background: var(--wire-light);
   margin: 0 10px;
-  z-index: var(--z-wire);
+  z-index: var(--z-base);
 }
 
 /* stops 8px inside the gap col, total 13px from brace arm */
@@ -1271,7 +1271,7 @@
   width: 1px;
   background: var(--wire-light);
   margin: 14px 0; /* hides behind first/last node */
-  z-index: var(--z-wire);
+  z-index: var(--z-base);
 }
 
 /* top brace wire: starts 8px below brace tails, 13px total gap from arm */

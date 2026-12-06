@@ -20,13 +20,15 @@ export function syncUrl() {
   window.history.replaceState(null, "", newUrl);
 }
 
-// On page load: if URL has circuit params, restore the circuit and open the simulator.
-export async function restoreFromUrl() {
-  if (!window.location.search) {
+// On page load (or from Examples): if URL/query has circuit params, restore and open the simulator.
+export async function restoreFromUrl(overrideSearch = null) {
+  const rawSearch = overrideSearch != null ? overrideSearch : window.location.search;
+  if (!rawSearch) {
     return;
   }
 
-  const searchParams = new URLSearchParams(window.location.search);
+  const query = rawSearch.startsWith("?") ? rawSearch : `?${rawSearch}`;
+  const searchParams = new URLSearchParams(query);
 
   // Determine the target tool based on URL signatures
   let targetTool = null;
@@ -42,7 +44,18 @@ export async function restoreFromUrl() {
 
   // Navigate to simulator if not already there and wait for transition
   if (!window.location.pathname.includes("/simulator")) {
-    await Router.navigate(`/simulator${window.location.search}`);
+    await Router.navigate(`/simulator${query}`);
+  } else if (overrideSearch != null) {
+    window.history.replaceState({}, "", `/simulator${query}`);
+  }
+
+  // Pre-load circuit builder model & AppState BEFORE opening modal so its initial render preserves URL mode/shots
+  let cbResult = null;
+  if (targetTool === "circuit-builder") {
+    cbResult = CircuitModel.loadFromUrlParams(query);
+    if (cbResult) {
+      AppState.restoreFromResult(cbResult);
+    }
   }
 
   // Open the target tool modal so the DOM exists for rendering
@@ -60,11 +73,10 @@ export async function restoreFromUrl() {
       break;
 
     case "circuit-builder": {
-      const result = CircuitModel.loadFromUrlParams(window.location.search);
-      if (result) {
-        // Restore UI after DOM is mounted
+      if (cbResult) {
+        // Restore UI controls after DOM is mounted
         setTimeout(() => {
-          AppState.restoreFromResult(result);
+          AppState.restoreFromResult(cbResult);
           CircuitRenderer.render();
         }, 60);
       }

@@ -76,12 +76,22 @@ export const CircuitSerializer = (() => {
     const qubits = parseInt(params.get("qubits"), 10);
     const cbits = parseInt(params.get("cbits"), 10);
     const steps = parseInt(params.get("steps"), 10);
-    const mode = params.get("mode") || "exact";
-    const shots = parseInt(params.get("shots"), 10) || 1024;
+    const rawMode = params.get("mode");
+    const mode = rawMode === "shots" ? "shots" : "exact";
+    const parsedShots = parseInt(params.get("shots"), 10);
+    const shots =
+      isNaN(parsedShots) || parsedShots <= 0
+        ? 1024
+        : Math.min(8192, parsedShots);
     const gatesStr = params.get("gates");
 
-    // Validate header fields
-    if (isNaN(qubits) || isNaN(cbits) || isNaN(steps)) {
+    // Validate header fields and bounds
+    if (
+      isNaN(qubits) || isNaN(cbits) || isNaN(steps) ||
+      qubits < 1 || qubits > 8 ||
+      cbits < 0 || cbits > 8 ||
+      steps < 1 || steps > 64
+    ) {
       return null;
     }
 
@@ -90,6 +100,7 @@ export const CircuitSerializer = (() => {
 
     // Populate gates
     if (gatesStr) {
+      const totalWires = qubits + cbits;
       const ops = gatesStr.split(";");
       for (const op of ops) {
         if (!op) {
@@ -105,8 +116,23 @@ export const CircuitSerializer = (() => {
         const step = parseInt(parts[0], 10);
         const targets = parts[1].split(",").map((n) => parseInt(n, 10));
         const type = parts[2];
+        if (
+          isNaN(step) || step < 0 || step >= steps ||
+          targets.length === 0 ||
+          targets.some((t) => isNaN(t) || t < 0 || t >= totalWires)
+        ) {
+          continue;
+        }
+
         const rawParam = parts.slice(3).join(":"); // Rejoin in case param wasn't properly encoded in older URLs
-        const param = rawParam ? decodeURIComponent(rawParam) : null;
+        let param = null;
+        if (rawParam) {
+          try {
+            param = decodeURIComponent(rawParam);
+          } catch {
+            param = rawParam;
+          }
+        }
 
         if (targets.length === 1) {
           model.placeGate(step, targets[0], type, param);

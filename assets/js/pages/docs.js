@@ -7,6 +7,8 @@ import { QuantumGates } from "../core/quantum-gates.js";
 export const DocumentationPage = (() => {
   "use strict";
 
+  let activeScrollHandler = null;
+
   const SECTIONS = [
     { id: "getting-started", label: "Getting Started" },
     { id: "gate-reference", label: "Gate Reference" },
@@ -445,7 +447,11 @@ export const DocumentationPage = (() => {
       });
     }
 
-    // Update active section on scroll
+    // Remove any prior scroll listener before attaching a fresh one
+    if (activeScrollHandler) {
+      window.removeEventListener("scroll", activeScrollHandler);
+    }
+    activeScrollHandler = updateActiveSection;
     window.addEventListener("scroll", updateActiveSection, { passive: true });
     
     // Run once on init

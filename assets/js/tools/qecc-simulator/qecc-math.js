@@ -593,9 +593,10 @@ export const QECCMath = (() => {
                 return 2;
               } else if (lv === "w2" || lv === "w^2" || lv === "ω2" || lv === "ω²") {
                 return 3;
+              } else if (/^-?\d+$/.test(v)) {
+                return parseInt(v, 10);
               } else {
-                const n = parseInt(v, 10);
-                return isNaN(n) ? null : n;
+                return null;
               }
             })
       );
@@ -781,8 +782,19 @@ export const QECCMath = (() => {
   function encodeKet0L(wAll, ket0N) {
     const ket = cMatVec(wAll, ket0N);
     const norm = Math.sqrt(ket.reduce((acc, c) => acc + cAbs2(c), 0));
-    if (norm < 1e-10) return ket; // degenerate — should not happen for valid codes
-    return ket.map(c => cScale(c, 1 / norm));
+    if (norm >= 1e-10) {
+      return ket.map(c => cScale(c, 1 / norm));
+    }
+    // Fallback when |00…0⟩ is orthogonal to the codespace (e.g. -Z…Z ∈ S): scan basis columns of wAll
+    const dim = wAll.length;
+    for (let col = 1; col < dim; col++) {
+      const colVec = wAll.map(row => row[col]);
+      const colNorm = Math.sqrt(colVec.reduce((acc, c) => acc + cAbs2(c), 0));
+      if (colNorm >= 1e-10) {
+        return colVec.map(c => cScale(c, 1 / colNorm));
+      }
+    }
+    return ket;
   }
 
 

@@ -2,6 +2,7 @@
 // Interactive drag-and-drop circuit editor template.
 
 import { App } from "../../app.js";
+import { AppState } from "../../core/app-state.js";
 import { EventBus } from "../../core/event-bus.js";
 import { CircuitEditor } from "./circuit-editor.js";
 import { QuantumGates } from "../../core/quantum-gates.js";
@@ -36,6 +37,15 @@ class CircuitBuilder extends UIComponent {
     this.handleGateContextMenu = this.handleGateContextMenu.bind(this);
     this.rebindCircuitEvents = this.rebindCircuitEvents.bind(this);
     this.clearPending = this.clearPending.bind(this);
+    this._onToolClosed = this._onToolClosed.bind(this);
+  }
+
+  // Clean up editor listeners when the Circuit Builder modal closes
+  _onToolClosed(toolId) {
+    if (toolId === "circuit-builder" && this.editor) {
+      this.editor.destroy();
+      this.editor = null;
+    }
   }
 
   // Render the UI HTML template
@@ -286,6 +296,11 @@ class CircuitBuilder extends UIComponent {
       return;
     }
 
+    if (this.editor) {
+      this.editor.destroy();
+      this.editor = null;
+    }
+
     this.editor = CircuitEditor.create({
       gridContainer,
       paletteContainer,
@@ -459,7 +474,7 @@ class CircuitBuilder extends UIComponent {
   // Handle gate context menu
   handleGateContextMenu(e) {
     e.preventDefault();
-    const el = e.target.closest(".placed-gate");
+    const el = e.target.closest(".placed-gate, .gate-connector");
     if (!el) {
       return;
     }
@@ -546,7 +561,7 @@ class CircuitBuilder extends UIComponent {
     if (document.querySelector(".editor-pending")) {
       return;
     }
-    const el = e.target.closest(".placed-gate");
+    const el = e.target.closest(".placed-gate, .gate-connector");
     if (!el) {
       return;
     }
@@ -628,7 +643,7 @@ class CircuitBuilder extends UIComponent {
     ) {
       return;
     }
-    const el = e.target.closest(".placed-gate");
+    const el = e.target.closest(".placed-gate, .gate-connector");
     if (!el) {
       return;
     }
@@ -676,6 +691,9 @@ class CircuitBuilder extends UIComponent {
     // Listen for cancel-pending events to clear pending gates
     EventBus.off("circuit:cancel-pending", this.clearPending);
     EventBus.on("circuit:cancel-pending", this.clearPending);
+    // Clean up editor listeners when modal closes
+    EventBus.off("tool:closed", this._onToolClosed);
+    EventBus.on("tool:closed", this._onToolClosed);
 
     // Re-initialize the circuit builder inside the modal after rendering
     setTimeout(() => {
@@ -684,6 +702,9 @@ class CircuitBuilder extends UIComponent {
       ResultsPanel.init();
       App.bindToolbar();
       App.bindTooltips();
+      // Sync DOM controls with persisted AppState mode & shots
+      AppState.setMode(AppState.getMode());
+      AppState.setShots(AppState.getShots());
 
       // Bind accordion headers (ql-accordion pattern)
       const sidebar = this.container.querySelector("#sidebar");

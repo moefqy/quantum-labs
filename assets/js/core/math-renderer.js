@@ -68,18 +68,20 @@ export const GateMath = (() => {
     if (r === 0 && Math.abs(i + s2) < 1e-10) {
       return "-\\frac{i}{\\sqrt{2}}";
     }
-    if (r === 0 && i === 0) {
+    const rr = +r.toFixed(4);
+    const ii = +i.toFixed(4);
+    if (rr === 0 && ii === 0) {
       return "0";
     }
-    if (i === 0) {
-      return r === 1 ? "1" : r === -1 ? "-1" : String(+r.toFixed(4));
+    if (ii === 0) {
+      return rr === 1 ? "1" : rr === -1 ? "-1" : String(rr);
     }
-    if (r === 0) {
-      return i === 1 ? "i" : i === -1 ? "-i" : `${+i.toFixed(4)}i`;
+    if (rr === 0) {
+      return ii === 1 ? "i" : ii === -1 ? "-i" : `${ii}i`;
     }
     const ip =
-      i === 1 ? "+i" : i === -1 ? "-i" : `${i > 0 ? "+" : ""}${+i.toFixed(4)}i`;
-    return `${+r.toFixed(4)}${ip}`;
+      ii === 1 ? "+i" : ii === -1 ? "-i" : `${ii > 0 ? "+" : ""}${ii}i`;
+    return `${rr}${ip}`;
   }
 
   // Format coefficient (real, imaginary)
@@ -132,7 +134,7 @@ export const GateMath = (() => {
       const ratio = param / Math.PI;
       if (Math.abs(ratio - Math.round(ratio)) < 0.01) {
         const n = Math.round(ratio);
-        return n === 1 ? "\\pi" : n === -1 ? "-\\pi" : `${n}\\pi`;
+        return n === 0 ? "0" : n === 1 ? "\\pi" : n === -1 ? "-\\pi" : `${n}\\pi`;
       }
       return param.toFixed(2);
     }

@@ -13,9 +13,16 @@ import { UI } from "./ui-helpers.js";
 import { syncUrl } from "../core/url-manager.js";
 import { updateQubitDisplay } from "../tools/circuit-builder/circuit-display.js";
 
+// Track document-level dropdown outside-click handler to prevent leaks across modal reopens
+let activeOutsideClickHandler = null;
+
 // Positions a dropdown menu contextually beneath its triggering button.
 // Attaches event listeners for all top toolbar actions.
 export function bindToolbar(runSimulation) {
+  if (activeOutsideClickHandler) {
+    document.removeEventListener("click", activeOutsideClickHandler);
+    activeOutsideClickHandler = null;
+  }
   // Run simulation
   document.getElementById("btn-run")?.addEventListener("click", () => {
     runSimulation(null);
@@ -88,7 +95,7 @@ export function bindToolbar(runSimulation) {
       CircuitRenderer.render();
       updateQubitDisplay();
     } else {
-      UI.showToast("Maximum 5 classical bits", "error");
+      UI.showToast("Maximum 8 classical bits", "error");
     }
   });
 
@@ -188,11 +195,13 @@ export function bindToolbar(runSimulation) {
     exportMenu?.classList.toggle("show");
   });
 
-  // Close menus on click outside
-  document.addEventListener("click", () => {
+  // Close dropdown menus when clicking outside the toolbar
+  const closeMenus = () => {
     presetMenu?.classList.remove("show");
     exportMenu?.classList.remove("show");
-  });
+  };
+  activeOutsideClickHandler = closeMenus;
+  document.addEventListener("click", closeMenus);
 
   // Export Actions
   // Export PNG

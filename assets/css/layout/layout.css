@@ -83,7 +83,7 @@
 .toolbar-input:hover,
 .toolbar-select:focus,
 .toolbar-input:focus {
-  background: var(--graphite);
+  background-color: var(--graphite);
   border-color: var(--ember-40);
 }
 .toolbar-select {
@@ -97,7 +97,7 @@
 [data-theme="light"] .toolbar-select,
 [data-theme="light"] .toolbar-input {
   color: var(--bone);
-  background: var(--carbon);
+  background-color: var(--carbon);
   border-color: var(--wire);
 }
 [data-theme="light"] .toolbar-select:hover,
@@ -157,7 +157,7 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .app-shell {
     display: flex;
     flex-direction: column;

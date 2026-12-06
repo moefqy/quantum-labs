@@ -291,6 +291,13 @@
   background: var(--ember);
 }
 
+/* Et Status Correlated */
+.et-status-correlated {
+  color: var(--ember);
+  background: var(--ember-15);
+  border: 1px solid var(--ember-30);
+}
+
 /* Metrics Grid */
 .et-metrics-grid {
   display: grid;

@@ -11,6 +11,7 @@ export const ResultsPanel = (() => {
 
   let lastResult = null;
   let activeFilter = "all";
+  let busBound = false;
 
   // Binds click events to the result panel tabs (State Vector, Probabilities, Counts).
   function init() {
@@ -19,13 +20,16 @@ export const ResultsPanel = (() => {
       tab.addEventListener("click", () => switchTab(tab.dataset.tab));
     });
 
-    // Listen to Event Bus
-    EventBus.on("simulation:start", () => setRunning(true));
-    EventBus.on("simulation:complete", ({ result, mode }) => {
-      setRunning(false);
-      update(result, mode);
-    });
-    EventBus.on("simulation:clear", () => clear());
+    // Listen to Event Bus once so modal reopens never stack duplicate handlers
+    if (!busBound) {
+      busBound = true;
+      EventBus.on("simulation:start", () => setRunning(true));
+      EventBus.on("simulation:complete", ({ result, mode }) => {
+        setRunning(false);
+        update(result, mode);
+      });
+      EventBus.on("simulation:clear", () => clear());
+    }
   }
 
   // Shows or hides the running indicator on the results panel.

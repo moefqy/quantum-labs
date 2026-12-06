@@ -32,8 +32,10 @@ export function updateQubitDisplay() {
       const qNeeded =
         gateInfo.quantumTargets !== undefined
           ? gateInfo.quantumTargets
-          : gateInfo.targets;
-      if (qNeeded && qNeeded > numQubits) {
+          : gateInfo.targets === "variable"
+            ? 2
+            : gateInfo.targets;
+      if (typeof qNeeded === "number" && qNeeded > numQubits) {
         disabled = true;
       }
       // Gates that also require at least one classical bit

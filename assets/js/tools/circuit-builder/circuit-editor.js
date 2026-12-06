@@ -24,6 +24,7 @@ export const CircuitEditor = (() => {
     onDelete,
     onMove, // NEW: (oldStep, oldQubit, newStep, newQubit) => void
     onPendingChange,
+    onSelectChange, // optional: (gate | null) => void
     onBeforePlace, // optional: (step, qubit, gate, currentQubits) => boolean
   }) {
     // Internal state
@@ -166,6 +167,9 @@ export const CircuitEditor = (() => {
             pending = null;
             if (onPendingChange) {
               onPendingChange(null);
+            }
+            if (onSelectChange) {
+              onSelectChange(selectedGate);
             }
             return;
           }
@@ -351,9 +355,12 @@ export const CircuitEditor = (() => {
           ptrState.ghost.style.left = `${e.clientX - 22}px`;
           ptrState.ghost.style.top = `${e.clientY - 22}px`;
 
+          const prevGatePe = gateEl.style.pointerEvents;
+          gateEl.style.pointerEvents = "none";
           ptrState.ghost.style.visibility = "hidden";
           const underEl = document.elementFromPoint(e.clientX, e.clientY);
           ptrState.ghost.style.visibility = "";
+          gateEl.style.pointerEvents = prevGatePe;
           const slot = underEl?.closest(".ql-drop-zone") || null;
           if (slot !== ptrState.activeSlot) {
             if (ptrState.activeSlot) {
@@ -599,11 +606,15 @@ export const CircuitEditor = (() => {
 
     // Clear selected gate
     function clearSelectedGate() {
+      const hadSelection = selectedGate !== null;
       selectedGate = null;
       paletteContainer
         .querySelectorAll(paletteSelector)
         .forEach((b) => b.classList.remove("active"));
       gridContainer.classList.remove("editor-placing");
+      if (hadSelection && onSelectChange) {
+        onSelectChange(null);
+      }
     }
 
     // Cleanup resources

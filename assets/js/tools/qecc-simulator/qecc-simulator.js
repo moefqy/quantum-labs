@@ -9,6 +9,7 @@ import { QECCExportManager } from "./qecc-export.js";
 import { UI } from "../../ui/ui-helpers.js";
 import { Icons } from "../../ui/ui-icons.js";
 import { UIComponent } from "../../ui/ui-component.js";
+import { EventBus } from "../../core/event-bus.js";
 import { GateMath } from "../../core/math-renderer.js";
 
 // Handles the main QECC simulator view, managing input formatting, matrix parsing, and delegating computation to the math engine.
@@ -28,6 +29,20 @@ class QECCSimulator extends UIComponent {
     this.handlePresetLoad     = this.handlePresetLoad.bind(this);
     this.handleHxInput        = this.handleHxInput.bind(this);
     this.handleClear          = this.handleClear.bind(this);
+    this._onDocClick          = null;
+    this._onToolClosed        = null;
+  }
+
+  // Detach document and modal close listeners
+  _cleanupListeners() {
+    if (this._onDocClick) {
+      document.removeEventListener("click", this._onDocClick);
+      this._onDocClick = null;
+    }
+    if (this._onToolClosed) {
+      EventBus.off("tool:closed", this._onToolClosed);
+      this._onToolClosed = null;
+    }
   }
 
   // Render the UI HTML template.
@@ -36,7 +51,7 @@ class QECCSimulator extends UIComponent {
     const isDualCSS = this.state.codeType === "dual-css";
 
     return `
-      <div class="app-shell" id="qecc-shell">
+      <div class="app-shell qecc-app-shell" id="qecc-shell">
         <div class="cb-controls-wrapper" id="cb-controls-wrapper">
           <!-- Toolbar -->
           <header class="toolbar" id="toolbar">
@@ -365,6 +380,7 @@ class QECCSimulator extends UIComponent {
     // Code type grid
     this.container.querySelectorAll(".qecc-type-btn").forEach((btn) => {
       btn.addEventListener("click", (e) => {
+        if (e.currentTarget.classList.contains("disabled")) return;
         const newType = e.currentTarget.dataset.gate;
         this._setCodeType(newType);
       });
@@ -423,11 +439,20 @@ class QECCSimulator extends UIComponent {
       });
     }
 
-    // Close all menus when clicking outside
-    document.addEventListener("click", () => {
+    // Close all menus when clicking outside (cleaned up on modal close/remount)
+    this._cleanupListeners();
+    this._onDocClick = () => {
       this.elements.presetMenu?.classList.remove("show");
       this.elements.exportMenu?.classList.remove("show");
-    });
+    };
+    document.addEventListener("click", this._onDocClick);
+
+    this._onToolClosed = (toolId) => {
+      if (!toolId || toolId === "qecc-simulator") {
+        this._cleanupListeners();
+      }
+    };
+    EventBus.on("tool:closed", this._onToolClosed);
 
     if (this.elements.exportQiskit) {
       this.elements.exportQiskit.addEventListener("click", (e) => {
@@ -975,6 +1000,8 @@ class QECCSimulator extends UIComponent {
 
   // Displays an error message within the tool's error panel.
   _showError(msg) {
+    this.state.analysisResult = null;
+    this._clearResults();
     if (this.elements.hintEl) {
       this.elements.hintEl.innerHTML = msg;
       this.elements.hintEl.classList.add("error");
@@ -993,6 +1020,9 @@ export let qeccSimulatorInstance = null;
 
 // Entry point — follows the same export pattern as renderEntanglementTracker
 export function renderQeccSimulator(container) {
+  if (qeccSimulatorInstance) {
+    qeccSimulatorInstance._cleanupListeners();
+  }
   qeccSimulatorInstance = new QECCSimulator();
   qeccSimulatorInstance.mount(container);
 }

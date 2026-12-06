@@ -8,6 +8,8 @@ import { Icons } from "../../ui/ui-icons.js";
 import { UI } from "../../ui/ui-helpers.js";
 
 export const QECCExportManager = (function () {
+  let activeKeyHandler = null;
+
   // Creates and displays a custom modal overlay for showing exported code.
   function showExportModal(title, code) {
     // Use our own dedicated export overlay
@@ -44,19 +46,31 @@ export const QECCExportManager = (function () {
     // Show
     overlay.classList.add("open");
 
-    // Close handlers
-    const closeModal = () => overlay.classList.remove("open");
+    // Remove any previously registered Escape listener before binding a new one
+    if (activeKeyHandler) {
+      document.removeEventListener("keydown", activeKeyHandler);
+      activeKeyHandler = null;
+    }
+
+    // Close modal and clean up its Escape key listener
+    const closeModal = () => {
+      overlay.classList.remove("open");
+      if (activeKeyHandler) {
+        document.removeEventListener("keydown", activeKeyHandler);
+        activeKeyHandler = null;
+      }
+    };
 
     document.getElementById("export-close").onclick = closeModal;
     overlay.querySelector(".export-backdrop").onclick = closeModal;
 
-    // Escape key
+    // Close the export modal on Escape
     const onKey = (e) => {
       if (e.key === "Escape") {
         closeModal();
-        document.removeEventListener("keydown", onKey);
       }
     };
+    activeKeyHandler = onKey;
     document.addEventListener("keydown", onKey);
 
     // Copy

@@ -338,14 +338,14 @@ export const ExamplesPage = (() => {
       name: "[[9,1,3]] Rotated Surface Codes",
       url: "?pcm=gf2&type=nondual-css&hx=0+1+0+0+0+0+0+1+0%0A0+0+0+1+1+0+0+0+0%0A0+0+1+0+0+1+1+1+0%0A1+0+0+1+0+1+0+0+1&hz=1+0+0+0+0+0+0+0+1%0A0+0+1+0+0+0+1+0+0%0A0+0+0+1+1+1+1+0+0%0A0+1+0+0+0+1+0+1+1",
       desc: () => "A 2D topological stabilizer code defined on a 3×3 square lattice of qubits. By rotating the surface code boundary by 45°, it encodes 1 logical qubit into 9 physical qubits with distance 3 using local weight-2 and weight-4 check operators.",
-      preview: "0 1 0 0 0 0 0 1 0\n       \\vdots       \n1 0 0 1 0 1 0 0 1\n\n1 0 0 0 0 0 0 0 1\n       \\vdots       \n0 1 0 0 0 1 0 1 1",
+      preview: "0 1 0 0 0 0 0 1 0\n    \\vdots    \n1 0 0 1 0 1 0 0 1\n\n1 0 0 0 0 0 0 0 1\n    \\vdots    \n0 1 0 0 0 1 0 1 1",
       tags: ["Non-Dual CSS", "9 Qubits", "Distance 3"],
     },
     {
       name: "[[13,1,3]] Unrotated Surface Codes",
       url: "?pcm=gf2&type=nondual-css&hx=1+1+0+0+0+0+0+0+0+1+0+0+0%0A0+1+1+0+0+0+0+0+0+0+0+1+0%0A0+0+0+1+1+0+0+0+0+1+1+0+0%0A0+0+0+0+1+1+0+0+0+0+0+1+1%0A0+0+0+0+0+0+1+1+0+0+1+0+0%0A0+0+0+0+0+0+0+1+1+0+0+0+1&hz=1+0+0+1+0+0+0+0+0+1+0+0+0%0A0+0+0+1+0+0+1+0+0+0+1+0+0%0A0+1+0+0+1+0+0+0+0+1+0+1+0%0A0+0+0+0+1+0+0+1+0+0+1+0+1%0A0+0+1+0+0+1+0+0+0+0+0+1+0%0A0+0+0+0+0+1+0+0+1+0+0+0+1",
       desc: () => "The original planar surface code defined on the edges of a 2D square lattice. It measures star (vertex) and plaquette (face) operators to encode 1 logical qubit into 13 physical qubits with distance 3.",
-      preview: "1 1 0 0 0 0 0 0 0 1 0 0 0\n       \\vdots       \n0 0 0 0 0 0 0 1 1 0 0 0 1\n\n1 0 0 1 0 0 0 0 0 1 0 0 0\n       \\vdots       \n0 0 0 0 0 1 0 0 1 0 0 0 1",
+      preview: "1 1 0 0 0 0 0 0 0 1 0 0 0\n      \\vdots      \n0 0 0 0 0 0 0 1 1 0 0 0 1\n\n1 0 0 1 0 0 0 0 0 1 0 0 0\n      \\vdots      \n0 0 0 0 0 1 0 0 1 0 0 0 1",
       tags: ["Non-Dual CSS", "13 Qubits", "Distance 3"],
     },
     {
@@ -507,6 +507,7 @@ export const ExamplesPage = (() => {
                 <div class="example-card-actions">
                   <button class="btn btn-primary btn-sm saved-circuits-btn" id="btn-open-saved-modal">
                     View Saved Circuits
+                    <span class="saved-circuits-count" id="saved-circuits-count"></span>
                     ${Icons.arrowRight}
                   </button>
                 </div>
@@ -547,7 +548,7 @@ export const ExamplesPage = (() => {
       );
       const badge = container.querySelector("#saved-circuits-count");
       if (badge) {
-        badge.textContent = saved.length > 0 ? saved.length : "";
+        badge.textContent = saved.length > 0 ? `(${saved.length})` : "";
       }
     };
     updateSavedCount();
@@ -639,8 +640,7 @@ export const ExamplesPage = (() => {
             ? circuit.url
             : `?${circuit.url}`;
           closeModal();
-          window.history.replaceState({}, "", `/simulator${query}`);
-          restoreFromUrl();
+          restoreFromUrl(query);
         });
       });
 
@@ -699,12 +699,7 @@ export const ExamplesPage = (() => {
     container.querySelectorAll(".example-card-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const url = btn.dataset.url;
-        
-        // Temporarily set the URL search params so the URL manager can read them
-        window.history.replaceState({}, "", "/simulator" + url);
-        
-        // Let the URL manager handle navigation, tool opening, and state restoration
-        restoreFromUrl();
+        restoreFromUrl(url);
       });
     });
 

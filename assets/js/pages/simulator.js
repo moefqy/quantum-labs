@@ -16,6 +16,14 @@ export const SimulatorPage = (() => {
 
   let modalOpen = false;
   let activeTool = null;
+  let closeTimer = null;
+
+  // Close any open tool modal when the user navigates via browser Back/Forward
+  EventBus.on("router:popstate", () => {
+    if (modalOpen) {
+      closeTool();
+    }
+  });
 
   const TOOLS = [
     {
@@ -103,6 +111,15 @@ export const SimulatorPage = (() => {
       return;
     }
 
+    // Cancel any pending close wipe so a quick reopen cannot be cleared mid-flight
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+    if (activeTool) {
+      EventBus.emit("tool:closed", activeTool);
+    }
+
     const overlay = document.getElementById("modal-overlay");
     const title = overlay.querySelector(".modal-title h2");
     const icon = overlay.querySelector(".modal-title .modal-icon");
@@ -157,11 +174,17 @@ export const SimulatorPage = (() => {
     document.body.style.overflow = "";
     EventBus.emit("tool:closed", prevTool);
 
-    // Clean up modal body
-    setTimeout(() => {
+    // Clean up modal body after close transition
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+    }
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
       if (!modalOpen) {
         const body = overlay.querySelector(".modal-body");
-        body.innerHTML = "";
+        if (body) {
+          body.innerHTML = "";
+        }
       }
     }, 300);
   }

@@ -125,8 +125,8 @@
 }
 
 /* Editor Pending */
-.editor-pending {
-  border-color: var(--neon) !important;
+.et-cell.editor-pending {
+  border-color: var(--ember) !important;
 }
 .editor-pending .pending-ghost {
   display: flex;
@@ -281,7 +281,7 @@
   border: 1px solid var(--wire);
   border-radius: var(--radius-md);
   padding: var(--sp-4);
-  background: var(--surface);
+  background: var(--obsidian);
   margin-bottom: 0;
   display: flex;
   justify-content: flex-start;
