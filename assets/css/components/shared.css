@@ -306,13 +306,14 @@
 .ql-chevron {
   width: 16px;
   height: 16px;
-  stroke: var(--ash);
+  color: var(--ash);
+  stroke: currentColor;
   fill: none;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   flex-shrink: 0;
-  transition: transform 0.25s ease;
+  transition: transform 0.25s ease, color 0.2s ease;
   transform: rotate(-90deg);
 }
 

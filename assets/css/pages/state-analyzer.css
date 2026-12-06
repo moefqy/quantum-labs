@@ -102,21 +102,11 @@
 /* Sa Toggle */
 .sa-toggle:hover { background: var(--white-03); }
 
-/* Ql Chevron */
-.ql-chevron {
-  fill: none;
-  stroke: var(--text-muted);
-  stroke-width: 2;
-  transition: transform 0.2s ease, stroke 0.2s ease;
-  width: 16px;
-  height: 16px;
-}
-
 /* Sa Card Head */
-.sa-card-head:hover .ql-chevron { stroke: var(--ember); }
+.sa-card-head:hover .ql-chevron { color: var(--ember); }
 
 /* Sa Card */
-.sa-card:not(.sa-open) .ql-chevron { transform: rotate(-90deg); }
+.sa-card.sa-open .ql-chevron { transform: rotate(0deg); }
 .sa-card:not(.sa-open) .sa-card-head { border-bottom-color: transparent; }
 
 /* Sa Collapsible */
