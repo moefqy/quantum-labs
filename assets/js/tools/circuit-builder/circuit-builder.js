@@ -91,7 +91,7 @@ class CircuitBuilder extends UIComponent {
                   <div class="preset-name">GHZ State</div>
                   <div class="preset-desc">3 qubits — Maximal entanglement</div>
                 </button>
-                <button class="preset-menu-item" data-url="qubits=3&cbits=0&steps=8&mode=exact&shots=0&gates=0:0:Ry:1.9106;1:1:Ry:0.7854;2:0,1:CNOT:;3:1:Ry:-0.7854;4:0,1:CNOT:;5:1,2:CNOT:;6:0,1:CNOT:;7:0:X:">
+                <button class="preset-menu-item" data-url="qubits=3&cbits=0&steps=8&mode=exact&shots=0&gates=0:0:Ry:1.910633;1:1:Ry:π/4;2:0,1:CNOT:;3:1:Ry:-π/4;4:0,1:CNOT:;5:1,2:CNOT:;6:0,1:CNOT:;7:0:X:">
                   <div class="preset-name">W State</div>
                   <div class="preset-desc">3 qubits — Robust entanglement</div>
                 </button>

@@ -63,7 +63,7 @@ export const ExamplesPage = (() => {
     },
     {
       name: "Quantum Teleportation",
-      url: "?qubits=3&cbits=2&steps=8&mode=exact&shots=0&gates=0:0:Rx:π/3;0:1:H:;1:1,2:CNOT:;2:0,1:CNOT:;3:0:H:;4:0,3:M:;4:1,4:M:;5:2,4:c-X:;6:2,3:c-Z:",
+      url: "?qubits=3&cbits=2&steps=8&mode=exact&shots=0&gates=0:0:Rx:π/3;0:1:H:;1:1,2:CNOT:;2:0,1:CNOT:;3:0:H:;4:0,3:M:;4:1,4:M:;5:4,2:c-X:;6:3,2:c-Z:",
       desc: () =>
         `Alice teleports an unknown quantum state (${GateMath.toHTML("\\mathbf{R}_x")}) to Bob by measuring her qubits and sending the classical results to Bob, who applies conditional corrections.`,
       tip: () =>
@@ -78,11 +78,11 @@ export const ExamplesPage = (() => {
     },
     {
       name: "Grover Search",
-      url: "?qubits=6&cbits=5&steps=12&mode=shots&shots=1024&gates=0:5:X:;1:0:H:;1:1:H:;1:2:H:;1:3:H:;1:4:H:;1:5:H:;2:0,1,2,3,4,5:MCX:;3:0:H:;3:1:H:;3:2:H:;3:3:H:;3:4:H:;4:0:X:;4:1:X:;4:2:X:;4:3:X:;4:4:X:;5:4:H:;6:0,1,2,3,4:MCX:;7:4:H:;8:0:X:;8:1:X:;8:2:X:;8:3:X:;8:4:X:;9:0:H:;9:1:H:;9:2:H:;9:3:H:;9:4:H:;10:0,6:M:;10:1,7:M:;10:2,8:M:;10:3,9:M:;10:4,10:M:",
+      url: "?qubits=6&cbits=5&steps=11&mode=shots&shots=1024&gates=0%3A5%3AX%3A%3B1%3A0%3AH%3A%3B1%3A1%3AH%3A%3B1%3A2%3AH%3A%3B1%3A3%3AH%3A%3B1%3A4%3AH%3A%3B1%3A5%3AH%3A%3B2%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B3%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B4%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B5%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B6%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B7%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B8%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B9%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B10%3A0%2C6%3AM%3A%3B10%3A1%2C7%3AM%3A%3B10%3A2%2C8%3AM%3A%3B10%3A3%2C9%3AM%3A%3B10%3A4%2C10%3AM%3A",
       desc: () =>
-        `A 5-qubit Grover's Search algorithm with 1 ancilla. The Oracle is tuned to find the state ${GateMath.toHTML("|11111\\rangle")} out of 32 possible combinations.`,
+        `A 5-qubit Grover's Search algorithm with 1 ancilla running 4 optimal iterations. The Oracle is tuned to find the state ${GateMath.toHTML("|11111\\rangle")} out of 32 possible combinations.`,
       tip: () =>
-        "Run this in <strong>Shots</strong> mode to observe the probability spike for the target state!",
+        "Run this in <strong>Shots</strong> mode to observe the ~99.9% probability spike for the target state, and click \"Edit\" on any Diffuser subcircuit to see inside!",
       qubits: 6,
       preview: [
         ["", "H", "●", "H", "X", "", "●", "", "X", "H", "M"],
@@ -123,7 +123,7 @@ export const ExamplesPage = (() => {
     },
     {
       name: "Variational Ansatz (VQE)",
-      url: "?qubits=2&cbits=2&steps=5&mode=exact&shots=0&gates=0:0:Rx:π/2;0:1:Rx:π/2;1:0,1:CNOT:;2:0:Ry:π/4;2:1:Ry:-π/4;4:0,2:M:;4:1,3:M:",
+      url: "?qubits=2&cbits=2&steps=4&mode=shots&shots=1024&gates=0:0:Rx:π/2;0:1:Rx:π/2;1:0,1:CNOT:;2:0:Ry:π/4;2:1:Ry:-π/4;3:0,2:M:;3:1,3:M:",
       desc: () =>
         "A simple hardware-efficient parameterized quantum circuit. The Variational Quantum Eigensolver uses classical optimizers to tune these parameters to find molecular ground states.",
       tip: () =>
@@ -137,7 +137,7 @@ export const ExamplesPage = (() => {
     },
     {
       name: "Quantum Random Walk",
-      url: "?qubits=3&cbits=2&steps=7&mode=shots&shots=1024&gates=0:0:H:;1:0,2,1:Toffoli:;2:0,2:CNOT:;3:0:H:;4:0,2,1:Toffoli:;5:0,2:CNOT:;6:1,3:M:;6:2,4:M:",
+      url: "?qubits=3&cbits=2&steps=10&mode=shots&shots=1024&gates=0:0:H:;1:0,2,1:Toffoli:;2:0,2:CNOT:;3:0:H:;4:0,2,1:Toffoli:;5:0,2:CNOT:;6:0:H:;7:0,2,1:Toffoli:;8:0,2:CNOT:;9:1,3:M:;9:2,4:M:",
       desc: () =>
         `A quantum analog to the classical random walk. A coin qubit (${GateMath.toHTML("q_0")}) is tossed into superposition, and conditionally controls a shift operator moving the walker's position left or right.`,
       tip: () =>
@@ -152,7 +152,7 @@ export const ExamplesPage = (() => {
     },
     {
       name: "W State",
-      url: "?qubits=3&cbits=0&steps=8&mode=exact&shots=0&gates=0:0:Ry:1.9106;1:1:Ry:0.7854;2:0,1:CNOT:;3:1:Ry:-0.7854;4:0,1:CNOT:;5:1,2:CNOT:;6:0,1:CNOT:;7:0:X:",
+      url: "?qubits=3&cbits=0&steps=8&mode=exact&shots=0&gates=0:0:Ry:1.910633;1:1:Ry:π/4;2:0,1:CNOT:;3:1:Ry:-π/4;4:0,1:CNOT:;5:1,2:CNOT:;6:0,1:CNOT:;7:0:X:",
       desc: () =>
         `A 3-qubit entangled state where exactly one qubit is in the ${GateMath.toHTML("|1\\rangle")} state. Unlike GHZ, it is robust against particle loss.`,
       tip: () =>
