@@ -1014,10 +1014,14 @@ export const QECCMath = (() => {
     // Phase 2: Stabilizer generation from X-pivots
     for (let i = 0; i < r; i++) {
       steps.push({ type: 'H', qubit: i });
+      if (hx_st[i]?.[i] === 1 && hz_st[i]?.[i] === 1) {
+        steps.push({ type: 'S', qubit: i });
+      }
       
       const targets = [];
       for (let j = 0; j < n; j++) {
-        if (i === j) continue;
+        // Skip self (handled by H/S above) and uninitialized later X-pivots (still in |0⟩)
+        if (i === j || (j > i && j < r)) continue;
         const x = hx_st[i] ? hx_st[i][j] : 0;
         const z = hz_st[i] ? hz_st[i][j] : 0;
         
@@ -1040,47 +1044,105 @@ export const QECCMath = (() => {
   // Enriched syndrome LUT (simulator-ready)
   //
   // Extends the raw LUT from Section 10 with:
-  //   correction  — Pauli string to apply to correct the detected error
-  //                 (same as label for non-degenerate syndromes; first entry for degeneracies)
-  //   degeneracy  — null if syndrome is non-degenerate; otherwise comma-joined labels
+  //   correction     — Pauli string to apply to correct the detected error
+  //                    (same as label for non-degenerate syndromes; first entry for shared syndromes)
+  //   degeneracy     — null if syndrome is unique; otherwise comma-joined labels sharing the syndrome
+  //   isCorrectable  — true if syndrome is unique OR every pair (E_a, E_b) sharing it satisfies E_a·E_b ∈ S
+  //   status         — 'non-degenerate' | 'degenerate' (correctable) | 'ambiguous' (uncorrectable collision)
   //
-  // Returns: { lut, hasDegeneracy }
-  // lut entries: { label, syndromeStr, correction, degeneracy }
+  // Returns: { lut, hasDegeneracy, hasUncorrectable }
 
   function buildSyndromeLUT(Hx, Hz) {
     const N = Hx[0].length;
     const errors = enumerateSingleErrors(N);
 
+    // Precompute GF(2) RREF of the stabilizer matrix [Hx | Hz] to test E_a·E_b ∈ S
+    const fullH = Hx.map((row, i) => [...row, ...Hz[i]]);
+    const { rref: stabRref, pivotCols } = rrefGF2(fullH);
+
+    function isInStabilizerGroup(exA, ezA, exB, ezB) {
+      const vec = new Array(2 * N);
+      for (let j = 0; j < N; j++) {
+        vec[j] = exA[j] ^ exB[j];
+        vec[N + j] = ezA[j] ^ ezB[j];
+      }
+      for (let row = 0; row < pivotCols.length; row++) {
+        const pc = pivotCols[row];
+        if (vec[pc] === 1) {
+          for (let c = pc; c < 2 * N; c++) {
+            vec[c] ^= stabRref[row][c];
+          }
+        }
+      }
+      return vec.every((b) => b === 0);
+    }
+
     // Compute syndromes
     const entries = errors.map(e => ({
       label: e.label,
+      ex: e.ex,
+      ez: e.ez,
       syndromeStr: computeSyndrome(Hx, Hz, e.ex, e.ez).join(''),
     }));
 
-    // Group by syndrome string to detect degeneracies
+    // Group by syndrome string
     const synMap = new Map();
     entries.forEach(e => {
       if (!synMap.has(e.syndromeStr)) synMap.set(e.syndromeStr, []);
-      synMap.get(e.syndromeStr).push(e.label);
+      synMap.get(e.syndromeStr).push(e);
     });
+
+    // Classify each syndrome group: unique vs true stabilizer degeneracy vs uncorrectable collision
+    const groupCorrectable = new Map();
+    for (const [syn, group] of synMap.entries()) {
+      if (group.length <= 1) {
+        groupCorrectable.set(syn, true);
+      } else {
+        const ref = group[0];
+        const allEquivModS = group
+          .slice(1)
+          .every((other) => isInStabilizerGroup(ref.ex, ref.ez, other.ex, other.ez));
+        groupCorrectable.set(syn, allEquivModS);
+      }
+    }
 
     let hasDegeneracy = false;
+    let hasUncorrectable = false;
     const lut = entries.map(e => {
       const group = synMap.get(e.syndromeStr);
-      const degeneracy = group.length > 1
-        ? group.filter(l => l !== e.label).join(', ')
+      const isShared = group.length > 1;
+      const degeneracy = isShared
+        ? group.filter(g => g.label !== e.label).map(g => g.label).join(', ')
         : null;
-      if (degeneracy) hasDegeneracy = true;
+      const isCorrectable = groupCorrectable.get(e.syndromeStr);
+      const status = !isShared
+        ? 'non-degenerate'
+        : isCorrectable
+          ? 'degenerate'
+          : 'ambiguous';
+      if (isShared) hasDegeneracy = true;
+      if (!isCorrectable) hasUncorrectable = true;
       // correction = the first (lowest-index) error mapped to this syndrome
-      const correction = group[0];
-      return { label: e.label, syndromeStr: e.syndromeStr, correction, degeneracy };
+      const correction = group[0].label;
+      return {
+        label: e.label,
+        syndromeStr: e.syndromeStr,
+        correction,
+        degeneracy,
+        isCorrectable,
+        status,
+      };
     });
 
-    return { lut, hasDegeneracy };
+    return { lut, hasDegeneracy, hasUncorrectable };
   }
 
-  // Whether the code can correct all single-qubit errors (no syndrome degeneracies).
-  function checkSingleErrorCorrection(_lut, hasDegeneracy) {
+  // Whether the code can correct all single-qubit errors (Knill-Laflamme condition:
+  // every pair of distinct errors sharing a syndrome must satisfy E_a·E_b ∈ S).
+  function checkSingleErrorCorrection(lut, hasDegeneracy) {
+    if (Array.isArray(lut) && lut.length > 0 && typeof lut[0].isCorrectable === 'boolean') {
+      return lut.every((e) => e.isCorrectable);
+    }
     return !hasDegeneracy;
   }
 

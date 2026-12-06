@@ -873,15 +873,28 @@ class QECCSimulator extends UIComponent {
     if (this.elements.syndromeBody) {
       let html = "<div class=\"qecc-list\">";
       result.lut.forEach((entry, idx) => {
-        const isDegeneracy = entry.degeneracy !== null;
-        const statusCls    = isDegeneracy ? "qecc-status--degenerate" : "qecc-status--non-degenerate";
-        const statusText   = isDegeneracy ? "Degenerate" : "Non-degenerate";
+        let statusCls = "qecc-status--non-degenerate";
+        let statusText = "Non-degenerate";
+        let statusTitle = "Unique syndrome — unambiguously correctable";
+        if (entry.status === "ambiguous" || entry.isCorrectable === false) {
+          statusCls = "qecc-status--uncorrectable";
+          statusText = "Uncorrectable";
+          statusTitle = entry.degeneracy
+            ? `Collides with logically distinct error (${entry.degeneracy}; E₁E₂ ∉ S) — cannot correct`
+            : "Collides with logically distinct error (E₁E₂ ∉ S) — cannot correct";
+        } else if (entry.status === "degenerate" || entry.degeneracy !== null) {
+          statusCls = "qecc-status--degenerate";
+          statusText = "Degenerate";
+          statusTitle = entry.degeneracy
+            ? `Shares syndrome with stabilizer-equivalent error (${entry.degeneracy}; E₁E₂ ∈ S) — still correctable`
+            : "Shares syndrome with stabilizer-equivalent error (E₁E₂ ∈ S) — still correctable";
+        }
         html += `
           <div class="qecc-list-row">
             <span class="qecc-list-idx">${idx + 1}.</span>
             <span class="qecc-list-syndrome">${entry.syndromeStr}</span>
             <span class="qecc-list-error">${entry.label}</span>
-            <span class="qecc-list-status ${statusCls}">${statusText}</span>
+            <span class="qecc-list-status ${statusCls}" title="${statusTitle}">${statusText}</span>
           </div>
         `;
       });

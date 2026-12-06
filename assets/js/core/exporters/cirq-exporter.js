@@ -45,8 +45,10 @@ export function exportCirq(circuitData) {
     // Measurement gate
     if (gate === "M") {
       const qBit = op.qubits[0];
+      const cBit = op.qubits.find((q) => q >= numQubits);
       if (qBit != null) {
-        lines.push(`circuit.append(cirq.measure(qubits[${qBit}], key='m${qBit}'))`);
+        const keyIdx = cBit != null ? cBit - numQubits : qBit;
+        lines.push(`circuit.append(cirq.measure(qubits[${qBit}], key='m${keyIdx}'))`);
       }
       continue;
     }
@@ -96,7 +98,10 @@ export function exportCirq(circuitData) {
         const cirqGateName = gateInfo.cirq === "CZPowGate" ? "cphase" : gateInfo.cirq;
         lines.push(`circuit.append(cirq.${cirqGateName}(${angle})(${qargs}))`);
       } else {
-        lines.push(`circuit.append(cirq.${gateInfo.cirq}(${qargs}))`);
+        const gateExpr = gateInfo.cirq.includes("**")
+          ? `(cirq.${gateInfo.cirq})`
+          : `cirq.${gateInfo.cirq}`;
+        lines.push(`circuit.append(${gateExpr}(${qargs}))`);
       }
     }
   }
@@ -113,8 +118,16 @@ export function exportCirq(circuitData) {
     
     if (hasMeasurements) {
       const mOps = circuitData.operations.filter(op => op.gate === "M");
-      const measuredQubits = Array.from(new Set(mOps.map(op => op.qubits[0]))).sort((a,b) => a-b);
-      const keys = measuredQubits.map(q => `"m${q}"`).join(", ");
+      const measuredKeys = Array.from(
+        new Set(
+          mOps.map(op => {
+            const qBit = op.qubits[0];
+            const cBit = op.qubits.find((q) => q >= numQubits);
+            return cBit != null ? cBit - numQubits : qBit;
+          }),
+        ),
+      ).sort((a, b) => a - b);
+      const keys = measuredKeys.map(k => `"m${k}"`).join(", ");
       
       lines.push("");
       lines.push("# Get measurement counts");

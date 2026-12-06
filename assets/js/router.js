@@ -9,6 +9,14 @@ export const Router = (() => {
   let currentRoute = null;
   let pageContainer = null;
 
+  // Strip trailing slashes from non-root paths so "/simulator/" matches "/simulator"
+  function normalizePath(rawPath) {
+    if (!rawPath || rawPath === "/") {
+      return "/";
+    }
+    return rawPath.replace(/\/+$/, "") || "/";
+  }
+
   // Maps a specific URL path to its corresponding page render function.
   function register(path, renderFn) {
     routes[path] = renderFn;
@@ -40,9 +48,10 @@ export const Router = (() => {
       }
 
       // Internal route
-      if (routes[href] || href === "/") {
+      const normalizedHref = normalizePath(href);
+      if (routes[normalizedHref] || normalizedHref === "/") {
         e.preventDefault();
-        navigate(href);
+        navigate(normalizedHref);
       }
     });
 
@@ -53,7 +62,7 @@ export const Router = (() => {
   // Evaluates the current URL path, determines the correct route, and triggers a page transition.
   function handleRoute() {
     return new Promise((resolve) => {
-      const path = window.location.pathname || "/";
+      const path = normalizePath(window.location.pathname || "/");
 
       // Find matching route
       const renderFn = routes[path] || routes["/"];
@@ -70,7 +79,7 @@ export const Router = (() => {
 
       // Update nav active state
       document.querySelectorAll(".nav-link").forEach((link) => {
-        const href = link.getAttribute("href");
+        const href = normalizePath(link.getAttribute("href"));
         link.classList.toggle(
           "active",
           href === path || (href === "/" && path === "/"),
@@ -97,10 +106,11 @@ export const Router = (() => {
 
   // Programmatically navigates to a new path via the History API without reloading the page.
   function navigate(path) {
-    if (path === currentRoute) {
+    const normalized = normalizePath(path);
+    if (normalized === currentRoute) {
       return Promise.resolve();
     }
-    window.history.pushState({}, "", path);
+    window.history.pushState({}, "", normalized);
     return handleRoute();
   }
 

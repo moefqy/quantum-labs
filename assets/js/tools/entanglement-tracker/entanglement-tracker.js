@@ -228,6 +228,8 @@ class EntanglementTracker extends UIComponent {
           numQubits,
           steps: this.initSteps(numQubits, 6),
           selectedGate: null,
+          pairs: [],
+          entropies: [],
         });
         this.runSimulation();
       });
@@ -631,6 +633,9 @@ class EntanglementTracker extends UIComponent {
     for (const pair of pairs) {
       const p1 = positions[pair.qA];
       const p2 = positions[pair.qB];
+      if (!p1 || !p2) {
+        continue;
+      }
       const deg = pair.entanglementDegree;
       if (deg < 0.01) {
         continue;

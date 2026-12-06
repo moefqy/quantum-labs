@@ -579,7 +579,16 @@
 }
 
 .qecc-status--degenerate {
+  color: var(--warning);
+}
+
+.qecc-status--uncorrectable {
   color: var(--danger);
+}
+
+.qecc-list-status[title],
+.qecc-status[title] {
+  cursor: help;
 }
 
 
@@ -1131,6 +1140,11 @@
 .qecc-status--ok {
   color: var(--success);
   background: var(--success-15);
+}
+
+.qecc-status--warn {
+  color: var(--warning);
+  background: var(--warning-15);
 }
 
 .qecc-status--error {

@@ -583,6 +583,14 @@ export const ExamplesPage = (() => {
       }
     });
 
+    const escapeHtml = (str) =>
+      String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
     // Render saved circuits list inside modal
     const renderSavedList = () => {
       const list = container.querySelector("#saved-circuits-list");
@@ -604,11 +612,11 @@ export const ExamplesPage = (() => {
         .map(
           (circuit, index) => `
         <div class="saved-circuit-row" data-index="${index}">
-          <span class="saved-circuit-name">${circuit.name}</span>
+          <span class="saved-circuit-name">${escapeHtml(circuit.name)}</span>
           <div class="saved-circuit-actions">
             <button class="saved-circuit-action-link load btn-load-saved" data-index="${index}" title="Load into Simulator">${Icons.arrowRight}</button>
             <button class="saved-circuit-action-link copy btn-rename-saved" data-index="${index}" title="Rename this circuit">${Icons.edit}</button>
-            <button class="saved-circuit-action-link copy btn-copy-saved" data-url="${circuit.url}" title="Copy shareable link">${Icons.link}</button>
+            <button class="saved-circuit-action-link copy btn-copy-saved" data-url="${escapeHtml(circuit.url)}" title="Copy shareable link">${Icons.link}</button>
             <button class="saved-circuit-action-link delete btn-delete-saved" data-index="${index}" title="Delete this circuit">${Icons.trash}</button>
           </div>
         </div>

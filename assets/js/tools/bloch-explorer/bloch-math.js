@@ -38,9 +38,10 @@ export const BlochMath = (() => {
       }
     }
 
-    // Bloch vector: x = 2*Re(rho01), y = 2*Im(rho01), z = rho00 - rho11
+    // Bloch vector: rho = 1/2 (I + x X + y Y + z Z) => rho01 = (x - i*y)/2
+    // Therefore: x = 2*Re(rho01), y = -2*Im(rho01) = 2*Im(rho10), z = rho00 - rho11
     const x = 2 * rho01r;
-    const y = 2 * rho01i;
+    const y = -2 * rho01i;
     const z = rho00r - rho11r;
 
     // Convert to spherical

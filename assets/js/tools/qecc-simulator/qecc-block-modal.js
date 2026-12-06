@@ -141,6 +141,8 @@ export const QECCBlockModal = (() => {
       for (const step of colSteps) {
         if (step.type === 'H') {
           html += `<div class="sc-node" style="grid-column: ${gridCol}; grid-row: ${step.qubit + 2};">${GateMath.toHTML("\\mathcal{H}")}</div>`;
+        } else if (step.type === 'S') {
+          html += `<div class="sc-node" style="grid-column: ${gridCol}; grid-row: ${step.qubit + 2};">${GateMath.toHTML("\\mathbf{S}")}</div>`;
         } else if (step.type === 'MULTI_CTRL') {
           const qs = [step.control, ...step.targets.map(t => t.qubit)];
           const top = Math.min(...qs);
@@ -402,8 +404,10 @@ export const QECCBlockModal = (() => {
     }
 
     const verdict = canCorrect
-      ? `<div class="qecc-verdict qecc-verdict--pass">✓ All single-qubit errors produce non-degenerate syndromes. Code can correct any single-qubit error.</div>`
-      : `<div class="qecc-verdict qecc-verdict--fail">✗ Syndrome degeneracies detected. Code cannot unambiguously correct all single-qubit errors without degenerate mapping.</div>`;
+      ? hasDegeneracy
+        ? `<div class="qecc-verdict qecc-verdict--pass">✓ Degenerate code: shared syndromes differ only by stabilizers (E<sub>a</sub>E<sub>b</sub> ∈ S). Code can correct any single-qubit error.</div>`
+        : `<div class="qecc-verdict qecc-verdict--pass">✓ All single-qubit errors produce non-degenerate syndromes. Code can correct any single-qubit error.</div>`
+      : `<div class="qecc-verdict qecc-verdict--fail">✗ Uncorrectable syndrome collisions detected (E<sub>a</sub>E<sub>b</sub> ∉ S). Code cannot correct all single-qubit errors.</div>`;
 
     let html = `
       <div class="qecc-modal-section qecc-modal-section--table-scroll">
@@ -418,10 +422,20 @@ export const QECCBlockModal = (() => {
       const errorHTML = `<span class="qecc-pauli">${entry.label}</span>`;
       const syndromeHTML = `<code class="qecc-syndrome-bits">${entry.syndromeStr}</code>`;
       const correctionHTML = `<span class="qecc-pauli">${entry.correction}</span>`;
-      const isDegenerate = entry.degeneracy !== null;
-      const statusHtml = isDegenerate
-        ? `<span class="qecc-status qecc-status--error">Degenerate</span>`
-        : `<span class="qecc-status qecc-status--ok">Non-degenerate</span>`;
+      let statusHtml;
+      if (entry.status === "ambiguous" || entry.isCorrectable === false) {
+        const title = entry.degeneracy
+          ? `Collides with logically distinct error (${entry.degeneracy}; E₁E₂ ∉ S) — cannot correct`
+          : "Collides with logically distinct error (E₁E₂ ∉ S) — cannot correct";
+        statusHtml = `<span class="qecc-status qecc-status--error" title="${title}">Uncorrectable</span>`;
+      } else if (entry.status === "degenerate" || entry.degeneracy !== null) {
+        const title = entry.degeneracy
+          ? `Shares syndrome with stabilizer-equivalent error (${entry.degeneracy}; E₁E₂ ∈ S) — still correctable`
+          : "Shares syndrome with stabilizer-equivalent error (E₁E₂ ∈ S) — still correctable";
+        statusHtml = `<span class="qecc-status qecc-status--warn" title="${title}">Degenerate</span>`;
+      } else {
+        statusHtml = `<span class="qecc-status qecc-status--ok" title="Unique syndrome — unambiguously correctable">Non-degenerate</span>`;
+      }
       html += `<tr>${[errorHTML, syndromeHTML, correctionHTML, statusHtml].map((c) => `<td>${c}</td>`).join("")}</tr>`;
     }
 

@@ -60,6 +60,9 @@
   --success-25: rgba(46, 204, 113, 0.25);
   --success-30: rgba(46, 204, 113, 0.30);
 
+  /* Warning alpha variants */
+  --warning-15: rgba(243, 156, 18, 0.15);
+
   /* Danger alpha variants */
   --danger-15: rgba(231, 76, 60, 0.15);
   --danger-30: rgba(231, 76, 60, 0.30);

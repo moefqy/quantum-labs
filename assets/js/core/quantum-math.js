@@ -337,6 +337,15 @@ function isUnitary2x2(matrix, epsilon = 1e-6) {
   const m10r = matrix[2][0], m10i = matrix[2][1];
   const m11r = matrix[3][0], m11i = matrix[3][1];
 
+  if (
+    !Number.isFinite(m00r) || !Number.isFinite(m00i) ||
+    !Number.isFinite(m01r) || !Number.isFinite(m01i) ||
+    !Number.isFinite(m10r) || !Number.isFinite(m10i) ||
+    !Number.isFinite(m11r) || !Number.isFinite(m11i)
+  ) {
+    return false;
+  }
+
   const col0Norm = m00r*m00r + m00i*m00i + m10r*m10r + m10i*m10i;
   if (Math.abs(col0Norm - 1.0) > epsilon) return false;
 
@@ -413,6 +422,15 @@ function enforceUnitary2x2_polar(matrix, epsilon = 1e-9) {
   const m10r = matrix[2][0], m10i = matrix[2][1];
   const m11r = matrix[3][0], m11i = matrix[3][1];
 
+  if (
+    !Number.isFinite(m00r) || !Number.isFinite(m00i) ||
+    !Number.isFinite(m01r) || !Number.isFinite(m01i) ||
+    !Number.isFinite(m10r) || !Number.isFinite(m10i) ||
+    !Number.isFinite(m11r) || !Number.isFinite(m11i)
+  ) {
+    return [[1,0],[0,0],[0,0],[1,0]];
+  }
+
   // H = A†A (Hermitian): h00, h11 real; h01 complex, h10 = conj(h01)
   const h00 = m00r*m00r + m00i*m00i + m10r*m10r + m10i*m10i;
   const h11 = m01r*m01r + m01i*m01i + m11r*m11r + m11i*m11i;
@@ -426,9 +444,9 @@ function enforceUnitary2x2_polar(matrix, epsilon = 1e-9) {
   const lam1   = Math.max(0, (trace + disc) / 2);
   const lam2   = Math.max(0, (trace - disc) / 2);
 
-  // A is (near-)singular: polar factor isn't uniquely defined. Fall back to
-  // Gram-Schmidt, which at least returns a valid, sensible unitary.
-  if (lam1 < epsilon) {
+  // A is singular or rank-1 (smallest eigenvalue near zero): H^{-1/2} does not exist,
+  // so fall back to Gram-Schmidt (QR) which always returns a valid unitary.
+  if (lam2 < epsilon) {
     return enforceUnitary2x2_qr(matrix);
   }
 
