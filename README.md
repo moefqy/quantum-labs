@@ -1,5 +1,9 @@
 # Quantum Labs: Quantum Computing Toolkit
 
+[![CI](https://github.com/moefqy/quantum-labs/actions/workflows/ci.yml/badge.svg)](https://github.com/moefqy/quantum-labs/actions/workflows/ci.yml)
+[![Live](https://img.shields.io/badge/Live-quantumlabs.moefqy.com-C44B2B.svg)](https://quantumlabs.moefqy.com)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 ## Introduction
 
 A free, open-source quantum circuit simulator and toolkit built with pure HTML, CSS, and JavaScript. Build complex quantum circuits, visualize quantum states in real-time on the Bloch sphere, and explore quantum algorithms entirely in your browser using a drag-and-drop, no-code interface.
@@ -14,7 +18,6 @@ A free, open-source quantum circuit simulator and toolkit built with pure HTML, 
 - **qLDPC Simulator**: Construct Hypergraph Product, Bivariate Bicycle, and Custom Sparse CSS qLDPC codes (up to 144 qubits), inspect sparsity circuits and 2D coupler footprints, and decode errors with Bit-Flip and Min-Sum BP.
 - **Stateless URL Sharing**: Share complex circuits instantly via deep links. The entire state of the simulator is serialized into a highly readable and compact URL query string.
 - **Local Storage Saves**: Save your work securely in your browser's Local Storage for quick access later.
-- **Premium Design**: Beautiful, modern aesthetic with dynamic micro-animations, glassmorphism, and system-aware light/dark themes.
 - **Zero Build Step**: Pure static files with no complex build processes.
 
 ## How to use?
@@ -36,12 +39,21 @@ Then open `http://localhost:3000` (or `8080`).
 
 > **Note:** Do NOT open `index.html` directly via `file://` — module imports and web workers require a server environment to load properly.
 
+### Running Tests
+
+Run the zero-dependency automated test suite (Node.js 22+) to verify all core engines and tools:
+
+```bash
+node tests/run-all.js
+```
+
 ## Project Structure
 
 Quantum Labs relies on a deeply modular, static-file architecture:
 
 ```
 quantum-lab/
+├── .github/          # GitHub Actions CI workflow
 ├── assets/
 │   ├── css/          # Modular design system, components, and page stylesheets
 │   ├── img/          # Favicons, vector icons, and graphical assets
@@ -59,27 +71,13 @@ quantum-lab/
 └── sitemap.xml       # Search engine sitemap
 ```
 
-## Circuit Serialization
+## URL Serialization
 
-Quantum Labs achieves perfect session portability without requiring a backend database.
+Quantum Labs achieves stateless session portability without requiring a backend database. Each simulator serializes its active configuration directly into URL query parameters via `url-manager.js` and its corresponding tool serializer:
 
-**URL Parameter Structure:**
-- `qubits`: Number of quantum wires in the register.
-- `cbits`: Number of classical wires.
-- `steps`: Width of the grid (number of columns).
-- `mode`: The simulation mode (`exact` for Statevector, `shots` for Monte Carlo).
-- `shots`: The number of shots configured in the UI.
-- `gates`: A delimited string representing the circuit operations.
-
-**Gate Serialization Syntax (`gates=`):**
-Each gate operation is formatted as `[step]:[qubits]:[type]:[param]` and delimited by a semicolon (`;`).
-- Single Qubit Gate (e.g., Hadamard on Qubit 0 at Step 0): `0:0:H`
-- Parameterized Gate (e.g., Rx rotation by π/2 on Qubit 0 at Step 1): `1:0:Rx:π/2`
-- Multi-Qubit Gate (e.g., CNOT controlled by Qubit 0 targeting Qubit 1 at Step 2): `2:0,1:CX`
-- N-Qubit Gate (e.g., Toffoli/CCX controlled by Q0, Q1 targeting Q2 at Step 3): `3:0,1,2:Toffoli`
-- General Unitary U Gate: `1:0:U:{"name":"U","theta":"π/2","phi":"0","lambda":"π"}`
-- Custom Matrix U_mat Gate: `1:0:U_mat:{"name":"U_mat","matrix":[[0,1],[1,0],[1,0],[0,0]],"method":"polar"}`
-- Custom f(x) Sub-Circuit Gate: `0:0,1:f(x):{"name":"MyGate","steps":"0:0:H;1:0,1:CX;"}`
+- **Automatic Routing**: Opening a shared link inspects the query signature, navigates to `/simulator`, and mounts the matching tool automatically.
+- **Self-Contained State**: Circuits, parity-check matrices, and code definitions are encoded directly in the query string so any link reconstructs the exact workspace on load.
+- **Zero Backend**: Everything runs client-side — links can be bookmarked, embedded in the Examples page, or shared directly without an account.
 
 ## Preview
 
@@ -99,6 +97,9 @@ Take a look at Quantum Labs in action! From building complex circuits to visuali
 
 ### QECC Simulator
 <img src="https://i.imgur.com/w86zmrU.png" width="100%" alt="QECC Simulator" />
+
+### qLDPC Simulator
+<img src="https://i.imgur.com/ogXA3tS.png" width="100%" alt="qLDPC Simulator" />
 
 ## Contact
 
