@@ -10,6 +10,9 @@ import { SimulatorPage } from "../pages/simulator.js";
 import { QECCSerializer } from "../tools/qecc-simulator/qecc-serializer.js";
 import { QECCMath } from "../tools/qecc-simulator/qecc-math.js";
 import { qeccSimulatorInstance } from "../tools/qecc-simulator/qecc-simulator.js";
+import { QLDPCSerializer } from "../tools/qldpc-simulator/qldpc-serializer.js";
+import { QLDPCMath } from "../tools/qldpc-simulator/qldpc-math.js";
+import { qldpcSimulatorInstance } from "../tools/qldpc-simulator/qldpc-simulator.js";
 
 // Silently updates the browser URL to reflect the current circuit state.
 export function syncUrl() {
@@ -32,7 +35,9 @@ export async function restoreFromUrl(overrideSearch = null) {
 
   // Determine the target tool based on URL signatures
   let targetTool = null;
-  if (searchParams.has('pcm') || searchParams.has('hx') || searchParams.has('hz')) {
+  if (searchParams.has("qldpc")) {
+    targetTool = "qldpc-simulator";
+  } else if (searchParams.has('pcm') || searchParams.has('hx') || searchParams.has('hz')) {
     targetTool = "qecc-simulator";
   } else if (searchParams.has('qubits') || searchParams.has('gates')) {
     targetTool = "circuit-builder";
@@ -68,6 +73,15 @@ export async function restoreFromUrl(overrideSearch = null) {
       setTimeout(() => {
         if (qeccSimulatorInstance) {
           QECCSerializer.initFromURL(qeccSimulatorInstance, QECCMath);
+        }
+      }, 60);
+      break;
+
+    case "qldpc-simulator":
+      // Restore UI after DOM is mounted
+      setTimeout(() => {
+        if (qldpcSimulatorInstance) {
+          QLDPCSerializer.initFromURL(qldpcSimulatorInstance, QLDPCMath);
         }
       }, 60);
       break;

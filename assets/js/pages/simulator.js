@@ -10,6 +10,7 @@ import { renderCircuitBuilder } from "../tools/circuit-builder/circuit-builder.j
 import { renderEntanglementTracker } from "../tools/entanglement-tracker/entanglement-tracker.js";
 import { renderStateAnalyzer } from "../tools/state-analyzer/state-analyzer.js";
 import { renderQeccSimulator } from "../tools/qecc-simulator/qecc-simulator.js";
+import { renderQldpcSimulator } from "../tools/qldpc-simulator/qldpc-simulator.js";
 
 export const SimulatorPage = (() => {
   "use strict";
@@ -65,6 +66,14 @@ export const SimulatorPage = (() => {
       name: "QECC Simulator",
       desc: "Design and analyze quantum error-correcting codes. Define stabilizer generators, visualize the full QECC pipeline, and verify single-qubit error correction.",
       icon: Icons.moduleShield,
+      status: "ready",
+      statusLabel: "Available",
+    },
+    {
+      id: "qldpc-simulator",
+      name: "qLDPC Simulator",
+      desc: "Construct Hypergraph Product, Bivariate Bicycle, and sparse CSS qLDPC codes. Inspect algebraic derivations, check circuits, and step through iterative decoding.",
+      icon: Icons.moduleLdpc,
       status: "ready",
       statusLabel: "Available",
     },
@@ -148,6 +157,10 @@ export const SimulatorPage = (() => {
     } else if (toolId === "qecc-simulator") {
       if (typeof renderQeccSimulator === "function") {
         renderQeccSimulator(body);
+      }
+    } else if (toolId === "qldpc-simulator") {
+      if (typeof renderQldpcSimulator === "function") {
+        renderQldpcSimulator(body);
       }
     }
 

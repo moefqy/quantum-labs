@@ -11,6 +11,7 @@ A free, open-source quantum circuit simulator and toolkit built with pure HTML, 
 - **Custom Gates**: Encapsulate complex sub-circuits into custom f(x) gates, define arbitrary unitary rotations with U gates, or input custom 2x2 matrices backed by Unitary Projection Methods (U_mat).
 - **Bloch Sphere, State Analyzer & Entanglement Tracker**: Dive deep into the mathematical state of each qubit and visualize quantum entanglement dynamics using interactive tools.
 - **QECC Simulator**: Explore Quantum Error Correction Codes and noise models with a dedicated simulation environment.
+- **qLDPC Simulator**: Construct Hypergraph Product, Bivariate Bicycle, and Custom Sparse CSS qLDPC codes (up to 144 qubits), inspect sparsity circuits and 2D coupler footprints, and decode errors with Bit-Flip and Min-Sum BP.
 - **Stateless URL Sharing**: Share complex circuits instantly via deep links. The entire state of the simulator is serialized into a highly readable and compact URL query string.
 - **Local Storage Saves**: Save your work securely in your browser's Local Storage for quick access later.
 - **Premium Design**: Beautiful, modern aesthetic with dynamic micro-animations, glassmorphism, and system-aware light/dark themes.
@@ -46,7 +47,7 @@ quantum-lab/
 │   ├── img/          # Favicons, vector icons, and graphical assets
 │   └── js/
 │       ├── core/     # Simulation engine, quantum math library, Web Worker, and code exporters
-│       ├── tools/    # Interactive tools (Circuit Builder, Bloch Sphere, State Analyzer, QECC, etc.)
+│       ├── tools/    # Interactive tools (Circuit Builder, Bloch Sphere, State Analyzer, Entanglement Tracker, QECC, qLDPC)
 │       ├── ui/       # Shared UI components, toolbars, matrix inputs, and popovers
 │       ├── pages/    # SPA page controllers (Home, Simulator, Docs, Examples, About)
 │       ├── app.js    # Application entry point and lifecycle coordinator

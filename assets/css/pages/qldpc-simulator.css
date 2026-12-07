@@ -1,0 +1,832 @@
+/* QUANTUM LABS — qLDPC Simulator */
+/* Scoped styles for qLDPC Simulator matching QECC Simulator's exact modal, pipeline, and results look. */
+
+/* Sidebar Controls */
+
+.qldpc-app-shell .qldpc-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+.qldpc-app-shell .qldpc-text-input {
+  resize: none;
+  line-height: 1.4;
+}
+
+/* Center Pipeline Layout & Alignment */
+/* Inherits QECC Simulator's exact paper-pipeline block sizes, wires, and .canvas-area horizontal scrolling. */
+
+.qldpc-app-shell .qecc-params-row {
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+/* Right Panel: Syndrome LUT & Generator */
+
+.qldpc-tab-hint {
+  font-size: var(--text-xs);
+  color: var(--ash);
+  line-height: 1.45;
+  margin-bottom: var(--sp-2);
+}
+
+.qldpc-expand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  margin-bottom: 0;
+  padding: var(--sp-2) var(--sp-2) 0;
+  border-top: 1px solid var(--wire);
+}
+
+.qldpc-ghost-link {
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ember);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity var(--duration-fast);
+}
+
+.qldpc-ghost-link:hover {
+  text-decoration: underline;
+}
+
+.qldpc-lut-row {
+  cursor: pointer;
+}
+
+.qldpc-app-shell .qecc-list-syndrome {
+  min-width: 72px;
+  max-width: 135px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#qldpc-generator-body .qecc-list-error {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.qldpc-ellipsis-row {
+  cursor: pointer;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.qldpc-ellipsis-row .qecc-list-idx,
+.qldpc-ellipsis-row .qecc-list-gen-label,
+.qldpc-ellipsis-row .qecc-list-error {
+  color: var(--smoke);
+  font-weight: 400;
+}
+
+.qldpc-wt-tag {
+  color: var(--smoke);
+  font-size: 0.9em;
+  margin-left: var(--sp-1);
+}
+
+.qldpc-ember-txt {
+  color: var(--ember);
+}
+
+.qldpc-ok-txt {
+  color: var(--success);
+}
+
+/* Interactive Decoder (Error Correction Modal) */
+
+.qldpc-dec-modal-box {
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--obsidian);
+  border: 1px solid var(--wire);
+  border-radius: var(--radius-sm);
+}
+
+.qldpc-dec-section {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--wire);
+}
+
+.qldpc-dec-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+}
+
+.qldpc-dec-col {
+  min-width: 0;
+}
+
+.qldpc-dec-col--right {
+  padding-left: var(--sp-4);
+  border-left: 1px solid var(--wire);
+}
+
+@media (max-width: 640px) {
+  .qldpc-dec-grid {
+    grid-template-columns: 1fr;
+    gap: var(--sp-3);
+  }
+
+  .qldpc-dec-col--right {
+    padding-left: 0;
+    padding-top: var(--sp-3);
+    border-left: none;
+    border-top: 1px solid var(--wire);
+  }
+}
+
+.qldpc-dec-section:first-child {
+  padding-top: var(--sp-1);
+}
+
+.qldpc-dec-section:last-child {
+  border-bottom: none;
+  padding-bottom: var(--sp-1);
+}
+
+.qldpc-dec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.qldpc-dec-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ash);
+  letter-spacing: 0.04em;
+}
+
+.qldpc-step-meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.qldpc-preset-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.qldpc-ghost-action {
+  padding: 2px 0;
+  background: transparent;
+  border: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ash);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--duration-fast);
+}
+
+.qldpc-ghost-action:hover {
+  color: var(--ember);
+}
+
+.qldpc-ghost-action--muted {
+  margin-left: auto;
+  color: var(--smoke);
+}
+
+.qldpc-qubit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.qldpc-chips-toggle {
+  margin-left: var(--sp-1);
+}
+
+.qldpc-q-chip {
+  min-width: 30px;
+  height: 22px;
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ash);
+  background: transparent;
+  border: 1px solid var(--wire);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+}
+
+.qldpc-q-chip:hover {
+  color: var(--bone);
+  border-color: var(--smoke);
+}
+
+.qldpc-q-chip.has-err {
+  background: var(--ember-15);
+  border-color: var(--ember);
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.qldpc-syn-vec {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: var(--sp-2);
+  padding: 4px var(--sp-2);
+  background: var(--carbon);
+  border: 1px solid var(--wire);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ash);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.qldpc-syn-lbl {
+  color: var(--smoke);
+  flex-shrink: 0;
+}
+
+.qldpc-syn-bits {
+  letter-spacing: 0.08em;
+  color: var(--chalk);
+}
+
+.qldpc-syn-one {
+  color: var(--ember);
+  font-weight: 700;
+}
+
+.qldpc-syn-arrow {
+  color: var(--smoke);
+}
+
+.qldpc-parity-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 3px 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--chalk);
+}
+
+.qldpc-parity-gen {
+  min-width: 30px;
+  color: var(--ember);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.qldpc-parity-sup {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qldpc-parity-bit {
+  font-size: 0.7rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.qldpc-parity-ellipsis {
+  text-align: center;
+  color: var(--smoke);
+  font-size: var(--text-xs);
+  line-height: 1;
+  padding: 2px 0;
+}
+
+.qldpc-hi-q {
+  color: var(--ember);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.qldpc-vote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qldpc-vote-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 3px 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.qldpc-vote-q {
+  min-width: 28px;
+  color: var(--ash);
+}
+
+.qldpc-vote-q.flip {
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.qldpc-vote-bar-bg {
+  flex: 1;
+  height: 3px;
+  background: var(--wire);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.qldpc-vote-bar-fill {
+  height: 100%;
+  background: var(--smoke);
+}
+
+.qldpc-vote-bar-fill.flip {
+  background: var(--ember);
+}
+
+.qldpc-vote-val {
+  min-width: 70px;
+  text-align: right;
+  color: var(--ash);
+}
+
+.qldpc-vote-val--wide {
+  flex: 1;
+}
+
+.qldpc-vote-val.flip {
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.qldpc-dec-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.qldpc-dec-btn {
+  height: 26px;
+  padding: 0 var(--sp-3);
+  background: transparent;
+  border: 1px solid var(--wire);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--chalk);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+}
+
+.qldpc-dec-btn:hover:not(:disabled) {
+  border-color: var(--bone);
+  color: var(--bone);
+}
+
+.qldpc-dec-btn--primary {
+  background: var(--ember-08);
+  border-color: var(--ember);
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.qldpc-dec-btn--primary:hover:not(:disabled) {
+  background: var(--ember-15);
+  border-color: var(--ember);
+  color: var(--ember);
+}
+
+.qldpc-dec-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.qldpc-dec-reset-link {
+  margin-left: auto;
+  color: var(--smoke);
+}
+
+.qldpc-dec-inline-msg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.qldpc-dec-inline-msg .qldpc-tab-hint {
+  margin: 0;
+}
+
+.qldpc-verdict {
+  padding: var(--sp-1) 0 var(--sp-1) var(--sp-3);
+  border-left: 2px solid var(--wire);
+  font-size: var(--text-xs);
+  color: var(--chalk);
+  line-height: 1.5;
+}
+
+.qldpc-verdict--ok {
+  border-left-color: var(--success);
+  color: var(--success);
+}
+
+.qldpc-verdict--bad {
+  border-left-color: var(--ember);
+  color: var(--ember);
+}
+
+/* qLDPC Block Sub-Modal (exact parity with #qecc-block-modal in qecc-simulator.css) */
+
+#qldpc-block-modal {
+  align-items: center;
+  justify-content: center;
+}
+
+#qldpc-block-modal .modal-container {
+  max-width: 820px;
+  width: calc(100% - 32px);
+  min-width: 0;
+  max-height: 90vh;
+  height: auto;
+  flex: none;
+  background: var(--graphite);
+  border: 1px solid var(--ember);
+  border-radius: var(--radius-md);
+  box-shadow: var(--glow-ember), var(--shadow-lg);
+  padding: 0;
+  transform: translateY(8px) scale(0.98);
+  transition: transform var(--duration-normal) var(--ease-out);
+}
+
+#qldpc-block-modal.modal-overlay.open .modal-container {
+  transform: translateY(0) scale(1);
+}
+
+#qldpc-block-modal .modal-body {
+  padding: var(--sp-3);
+  background: transparent;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+
+#qldpc-block-modal .modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: var(--sp-2);
+}
+
+#qldpc-block-modal .modal-actions-right {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+/* Block Inspection Modal Content */
+
+#qldpc-block-modal .qecc-modal-math-block {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.qldpc-bin-wrap {
+  margin-top: var(--sp-4);
+}
+
+.qldpc-bin-scroll {
+  overflow-x: auto;
+  text-align: center;
+}
+
+.qldpc-matrix-table {
+  margin: 0 auto;
+}
+
+.qldpc-matrix-table td.qldpc-split-col {
+  border-right: 2px dashed var(--ember);
+}
+
+.qldpc-spy-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+@media (max-width: 640px) {
+  .qldpc-spy-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.qldpc-spy-card {
+  cursor: pointer;
+}
+
+.qldpc-spy-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.qldpc-spy-cta {
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--smoke);
+  transition: color var(--duration-fast);
+}
+
+.qldpc-spy-card:hover .qldpc-spy-cta,
+.qldpc-spy-card.active .qldpc-spy-cta {
+  color: var(--ember);
+}
+
+.qldpc-spy-card .qldpc-modal-canvas {
+  transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.qldpc-spy-card:hover .qldpc-modal-canvas {
+  border-color: var(--ember-40);
+}
+
+.qldpc-spy-card.active .qldpc-modal-canvas {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 1px var(--ember-20);
+}
+
+.qldpc-stab-circuit-panel {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--wire);
+}
+
+.qldpc-stab-circuit-panel .qldpc-tab-hint {
+  margin: 0;
+  text-align: center;
+}
+
+.qldpc-stab-sc-box {
+  max-height: 440px;
+  overflow: auto;
+}
+
+.qldpc-ghost-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.qldpc-ghost-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--ash);
+  font-size: var(--text-md);
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--duration-fast), background var(--duration-fast);
+}
+
+.qldpc-ghost-step:hover {
+  color: var(--bone);
+  background: var(--white-03);
+}
+
+.qldpc-inline-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.qldpc-inline-tab {
+  padding: 2px 0 4px;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid transparent;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--smoke);
+  cursor: pointer;
+  transition: color var(--duration-fast), border-color var(--duration-fast);
+}
+
+.qldpc-inline-tab:hover {
+  color: var(--chalk);
+}
+
+.qldpc-inline-tab.active {
+  color: var(--bone);
+  border-bottom-color: var(--ember);
+}
+
+.qldpc-ctrl-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--wire);
+}
+
+.qldpc-footprint-hdr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.qldpc-canvas-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--ash);
+}
+
+.qldpc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.qldpc-swatch {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.qldpc-swatch--check {
+  width: 8px;
+  height: 8px;
+  background: var(--ember);
+}
+
+.qldpc-swatch--active {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bone);
+}
+
+.qldpc-swatch--idle {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--smoke);
+  opacity: 0.45;
+}
+
+.qldpc-swatch--long {
+  width: 14px;
+  height: 0;
+  border-top: 1.5px dashed var(--ember);
+}
+
+.qldpc-footprint-note {
+  max-width: 100%;
+  margin: var(--sp-3) auto 0;
+}
+
+.qldpc-sc-hdr-btn {
+  background: none;
+  border: none;
+  padding: 0 2px 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color var(--duration-fast);
+}
+
+.qldpc-sc-hdr-btn:hover,
+.qldpc-sc-hdr-btn.qldpc-gen-focus {
+  color: var(--ember);
+}
+
+.sc-v-wire.qldpc-gen-focus {
+  background: var(--ember);
+}
+
+.sc-node.qldpc-gen-focus {
+  border-color: var(--ember);
+  color: var(--ember);
+}
+
+.qldpc-modal-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: var(--obsidian);
+  border: 1px solid var(--wire);
+  border-radius: var(--radius-sm);
+}
+
+.qldpc-circuit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.qldpc-circuit-bar .qecc-modal-subsection-label {
+  margin: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.qldpc-circuit-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.qldpc-ck-counter {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ash);
+  min-width: 48px;
+  text-align: center;
+}
+
+.qldpc-sc-box {
+  padding: var(--sp-3) var(--sp-2);
+  background: var(--obsidian);
+  border: 1px solid var(--wire);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--sp-3);
+}
+
+.qldpc-sc-box .sc-classical-wire {
+  background: transparent;
+}
+
+.qldpc-anc-label {
+  color: var(--ember);
+}
+
+.qldpc-leg-tag {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  color: var(--smoke);
+}
+
+.qldpc-leg-tag.qldpc-nonlocal {
+  color: var(--ember);
+  font-weight: 600;
+}
+
+.sc-v-wire.qldpc-nonlocal {
+  background: none;
+  border-left: 1.5px dashed var(--ember);
+}
+
+.sc-control.qldpc-nonlocal {
+  background: var(--ember);
+}
+
+.sc-node.qldpc-nonlocal {
+  border-color: var(--ember);
+  color: var(--ember);
+}
+
+/* Light Theme Adjustments */
+
+[data-theme="light"] .qldpc-dec-modal-box,
+[data-theme="light"] .qldpc-sc-box,
+[data-theme="light"] .qldpc-modal-canvas {
+  background: var(--graphite);
+}

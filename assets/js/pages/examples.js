@@ -371,17 +371,186 @@ export const ExamplesPage = (() => {
     }
   ];
 
+  const QLDPC_EXAMPLES = [
+    {
+      name: "[[13, 1, 3]] Surface Code",
+      url: "?qldpc=hgp&h1=1+1+0%0A0+1+1&h2=1+1+0%0A0+1+1",
+      desc: () => "The planar surface code constructed via the Tillich–Zémor hypergraph product of two classical [3, 1, 3] open repetition codes. Every X- and Z-stabilizer acts strictly on nearest neighbors of the 2D square lattice.",
+      preview: "1 1 0\n0 1 1\n\n1 1 0\n0 1 1",
+      tags: ["Hypergraph Product", "13 Qubits", "Distance 3"],
+    },
+    {
+      name: "[[18, 2, 3]] Toric Code",
+      url: "?qldpc=hgp&h1=1+1+0%0A0+1+1%0A1+0+1&h2=1+1+0%0A0+1+1%0A1+0+1",
+      desc: () => "Kitaev's toric code obtained as the hypergraph product of two cyclic 3-bit ring codes. Periodic boundaries encode 2 logical qubits with weight-4 local checks and zero long-range couplers.",
+      preview: "1 1 0\n0 1 1\n1 0 1\n\n1 1 0\n0 1 1\n1 0 1",
+      tags: ["Hypergraph Product", "18 Qubits", "Distance 3"],
+    },
+    {
+      name: "[[27, 4, 3]] Hamming × Rep",
+      url: "?qldpc=hgp&h1=1+0+0+1+0+1+1%0A0+1+0+1+1+0+1%0A0+0+1+0+1+1+1&h2=1+1+0%0A0+1+1",
+      desc: () => "An asymmetric hypergraph product combining the classical [7, 4, 3] Hamming code with the [3, 1, 3] repetition code. Encodes 4 logical qubits in 27 physical qubits at a 14.8% encoding rate with sparse checks.",
+      preview: "1 0 0 1 0 1 1\n0 1 0 1 1 0 1\n0 0 1 0 1 1 1\n\n  1 1 0  \n  0 1 1  ",
+      tags: ["Hypergraph Product", "27 Qubits", "Distance 3"],
+    },
+    {
+      name: "[[58, 16, 3]] Hamming × Hamming",
+      url: "?qldpc=hgp&h1=1+0+0+1+0+1+1%0A0+1+0+1+1+0+1%0A0+0+1+0+1+1+1&h2=1+0+0+1+0+1+1%0A0+1+0+1+1+0+1%0A0+0+1+0+1+1+1",
+      desc: () => "Product of two classical [7, 4, 3] Hamming codes yielding 16 logical qubits in 58 physical qubits (27.6% rate). Demonstrates how non-local hypergraph products break the 2D surface-code rate ceiling.",
+      preview: "1 0 0 1 0 1 1\n0 1 0 1 1 0 1\n0 0 1 0 1 1 1\n\n1 0 0 1 0 1 1\n0 1 0 1 1 0 1\n0 0 1 0 1 1 1",
+      tags: ["Hypergraph Product", "58 Qubits", "Distance 3"],
+    },
+    {
+      name: "[[18, 4, 4]] Tiny BB Code",
+      url: "?qldpc=bb&l=3&m=3&a=1+%2B+x+%2B+y%5E2&b=1+%2B+y+%2B+x%5E2",
+      desc: () => "A compact weight-6 Bivariate Bicycle code over a 3×3 torus encoding 4 logical qubits with distance 4. Ideal for inspecting exact binary matrices, Lemma 4 toric couplers, and Min-Sum BP decoding.",
+      preview: "\\ell=3,\\;m=3\n\nA=1+x+y^2\nB=1+y+x^2",
+      tags: ["Bivariate Bicycle", "18 Qubits", "Distance 4"],
+    },
+    {
+      name: "[[72, 12, 6]] IBM BB Code",
+      url: "?qldpc=bb&l=6&m=6&a=x%5E3+%2B+y+%2B+y%5E2&b=y%5E3+%2B+x+%2B+x%5E2",
+      desc: () => "Weight-6 Bivariate Bicycle code from Bravyi et al. (2024) encoding 12 logical qubits with distance 6 on 72 data qubits. Each check uses 4 local torus couplers and 2 long-range couplers.",
+      preview: "\\ell=6,\\;m=6\n\nA=x^3+y+y^2\nB=y^3+x+x^2",
+      tags: ["Bivariate Bicycle", "72 Qubits", "Distance 6"],
+    },
+    {
+      name: "[[90, 8, 10]] IBM BB Code",
+      url: "?qldpc=bb&l=15&m=3&a=x%5E9+%2B+y+%2B+y%5E2&b=1+%2B+x%5E2+%2B+x%5E7",
+      desc: () => "High-distance weight-6 Bivariate Bicycle code achieving distance 10 across 8 logical qubits using only 90 physical data qubits — significantly lower qubit overhead than equivalent surface-code patches.",
+      preview: "\\ell=15,\\;m=3\n\nA=x^9+y+y^2\nB=1+x^2+x^7",
+      tags: ["Bivariate Bicycle", "90 Qubits", "Distance 10"],
+    },
+    {
+      name: "[[108, 8, 10]] IBM BB Code",
+      url: "?qldpc=bb&l=9&m=6&a=x%5E3+%2B+y+%2B+y%5E2&b=y%5E3+%2B+x+%2B+x%5E2",
+      desc: () => "Symmetric polynomial Bivariate Bicycle code on a 9×6 cyclic grid encoding 8 logical qubits with distance 10. Shares the Gross Code polynomial structure with constant weight-6 checks.",
+      preview: "\\ell=9,\\;m=6\n\nA=x^3+y+y^2\nB=y^3+x+x^2",
+      tags: ["Bivariate Bicycle", "108 Qubits", "Distance 10"],
+    },
+    {
+      name: "[[144, 12, 12]] Gross Code",
+      url: "?qldpc=bb&l=12&m=6&a=x%5E3+%2B+y+%2B+y%5E2&b=y%5E3+%2B+x+%2B+x%5E2",
+      desc: () => "IBM's flagship Gross Code (Bravyi et al., Nature 2024): encodes 12 logical qubits at distance 12 in 144 data qubits (~10× lower overhead than surface codes) using weight-6 checks and depth-7 CNOT schedules.",
+      preview: "\\ell=12,\\;m=6\n\nA=x^3+y+y^2\nB=y^3+x+x^2",
+      tags: ["Bivariate Bicycle", "144 Qubits", "Distance 12"],
+    },
+    {
+      name: "[[7, 1, 3]] Steane Code",
+      url: "?qldpc=custom&hx=1+0+0+1+0+1+1%0A0+1+0+1+1+0+1%0A0+0+1+0+1+1+1&hz=1+0+0+1+0+1+1%0A0+1+0+1+1+0+1%0A0+0+1+0+1+1+1",
+      desc: () => `Self-dual CSS code entered from the classical [7, 4, 3] Hamming parity-check matrix (${GateMath.toHTML("H_X = H_Z")}). A compact Custom CSS baseline for comparing sparse Bit-Flip and Min-Sum BP decoding against lookup tables.`,
+      preview: "1 0 0 1 0 1 1\n0 1 0 1 1 0 1\n0 0 1 0 1 1 1",
+      tags: ["Custom CSS", "7 Qubits", "Distance 3"],
+    },
+    {
+      name: "[[9, 1, 3]] Shor Code",
+      url: "?qldpc=custom&hx=1+1+1+1+1+1+0+0+0%0A0+0+0+1+1+1+1+1+1&hz=1+1+0+0+0+0+0+0+0%0A0+1+1+0+0+0+0+0+0%0A0+0+0+1+1+0+0+0+0%0A0+0+0+0+1+1+0+0+0%0A0+0+0+0+0+0+1+1+0%0A0+0+0+0+0+0+0+1+1",
+      desc: () => `Peter Shor's 9-qubit degenerate CSS code specified directly via custom ${GateMath.toHTML("H_X")} and ${GateMath.toHTML("H_Z")} matrices. Useful for observing degenerate syndromes and stabilizer-equivalent recovery (${GateMath.toHTML("E\\hat{E} \\in \\mathcal{S}")}) in the decoder.`,
+      preview: "1 1 1 1 1 1 0 0 0\n0 0 0 1 1 1 1 1 1\n\n1 1 0 0 0 0 0 0 0\n    \\vdots    \n0 0 0 0 0 0 0 1 1",
+      tags: ["Custom CSS", "9 Qubits", "Distance 3"],
+    },
+  ];
+
+  // Format a whitespace-delimited matrix preview string as KaTeX HTML.
+  function renderMatrixPreview(preview) {
+    let tex = preview.replace(/w2/g, "\\omega^2").replace(/w/g, "\\omega");
+    tex = tex.replace(/ /g, " & ");
+    tex = tex.replace(/\n\n/g, " \\\\[0.8em] ");
+    tex = tex.replace(/\n/g, " \\\\ ");
+    return `<div class="example-matrix-preview">${GateMath.toHTML(`\\begin{matrix} ${tex} \\end{matrix}`)}</div>`;
+  }
+
+  // Render the visual header preview for a circuit, QECC, or qLDPC example card.
+  function renderExampleVisual(ex) {
+    if (activeTab === "circuit") {
+      return `
+        <div class="example-circuit-preview">
+          ${Array.from(
+            { length: Math.min(ex.qubits, 3) },
+            (_, q) => `
+            <div class="example-wire">
+              <span class="example-qubit-label">${GateMath.toHTML(`|q_${q}\\rangle`)}</span>
+              <div class="example-wire-line">
+                ${(ex.preview[q] || [])
+                  .map((g, col) => {
+                    if (g === "") {
+                      return "<div class=\"example-gate example-empty\"></div>";
+                    }
+
+                    // Vertical line logic for multi-qubit gates
+                    let lineHtml = "";
+                    const multiGates = ["●", "CX", "CP", "SWAP"];
+                    if (multiGates.includes(g)) {
+                      let minRow = q;
+                      let maxRow = q;
+                      for (let r = 0; r < ex.qubits; r++) {
+                        const cell = ex.preview[r] ? ex.preview[r][col] : null;
+                        if (multiGates.includes(cell)) {
+                          if (r < minRow) minRow = r;
+                          if (r > maxRow) maxRow = r;
+                        }
+                      }
+                      // Only draw the line from the top-most involved qubit in this column
+                      if (q === minRow && maxRow > minRow) {
+                        const steps = maxRow - minRow;
+                        lineHtml = `<div class="example-connector-line" style="--steps: ${steps};"></div>`;
+                      }
+                    }
+
+                    if (g === "●") {
+                      return `<div class="example-control-dot">${lineHtml}</div>`;
+                    }
+
+                    let gateTex = g;
+                    if (g === "Rx") gateTex = "R_x";
+                    else if (g === "Ry") gateTex = "R_y";
+                    else if (g === "Rz") gateTex = "R_z";
+                    else if (g === "CP") gateTex = "P";
+
+                    if (g === "CX") {
+                      return `<div class="example-gate example-empty example-gate-relative"><div class="example-target-symbol"></div>${lineHtml}</div>`;
+                    }
+                    if (g === "SWAP") {
+                      return `<div class="example-gate example-empty example-gate-relative"><div class="example-swap-symbol">${Icons.swap}</div>${lineHtml}</div>`;
+                    }
+                    if (g === "M") {
+                      return `<div class="example-gate">${GateMath.toHTML("\\mathcal{M}")}${lineHtml}</div>`;
+                    }
+                    if (g === "H") {
+                      return `<div class="example-gate">${GateMath.toHTML("\\mathcal{H}")}${lineHtml}</div>`;
+                    }
+
+                    return `<div class="example-gate">${GateMath.toHTML(`\\mathbf{${gateTex}}`)}${lineHtml}</div>`;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          `,
+          ).join("")}
+        </div>`;
+    }
+
+    return renderMatrixPreview(ex.preview);
+  }
+
+  // Render the Examples page with Circuit, QECC, and qLDPC tabs.
   function render(container) {
-    const listToRender = activeTab === "circuit" ? CIRCUIT_EXAMPLES : QECC_EXAMPLES;
+    const listToRender =
+      activeTab === "circuit"
+        ? CIRCUIT_EXAMPLES
+        : activeTab === "qecc"
+          ? QECC_EXAMPLES
+          : QLDPC_EXAMPLES;
 
     container.innerHTML = `
       <section class="section">
         <h2 class="section-title">Examples</h2>
-        <p class="section-desc">Pre-built quantum circuits and QECC matrices you can load into the simulators and experiment with.</p>
-        
+        <p class="section-desc">Pre-built quantum circuits, QECC matrices, and qLDPC codes you can load into the simulators and experiment with.</p>
+
         <div class="examples-tabs">
           <button class="examples-tab-btn ${activeTab === "circuit" ? "active" : ""}" data-tab="circuit">Circuit Example</button>
           <button class="examples-tab-btn ${activeTab === "qecc" ? "active" : ""}" data-tab="qecc">QECC Example</button>
+          <button class="examples-tab-btn ${activeTab === "qldpc" ? "active" : ""}" data-tab="qldpc">qLDPC Example</button>
         </div>
 
         <div class="ui-grid">
@@ -389,92 +558,7 @@ export const ExamplesPage = (() => {
             (ex) => `
             <div class="ui-card interactive example-card-container">
               <div class="example-card-visual">
-                ${activeTab === "circuit" ? `
-                <div class="example-circuit-preview">
-                    ${Array.from(
-                      { length: Math.min(ex.qubits, 3) },
-                      (_, q) => `
-                      <div class="example-wire">
-                        <span class="example-qubit-label">${GateMath.toHTML(`|q_${q}\\rangle`)}</span>
-                        <div class="example-wire-line">
-                          ${(ex.preview[q] || [])
-                            .map((g, col) => {
-                              if (g === "") {
-                                return "<div class=\"example-gate example-empty\"></div>";
-                              }
-
-                              // Vertical line logic for multi-qubit gates
-                              let lineHtml = "";
-                              const multiGates = ["●", "CX", "CP", "SWAP"];
-                              if (multiGates.includes(g)) {
-                                let minRow = q,
-                                  maxRow = q;
-                                for (let r = 0; r < ex.qubits; r++) {
-                                  const cell = ex.preview[r]
-                                    ? ex.preview[r][col]
-                                    : null;
-                                  if (multiGates.includes(cell)) {
-                                    if (r < minRow) {
-                                      minRow = r;
-                                    }
-                                    if (r > maxRow) {
-                                      maxRow = r;
-                                    }
-                                  }
-                                }
-                                // Only draw the line from the top-most involved qubit in this column
-                                if (q === minRow && maxRow > minRow) {
-                                  const steps = maxRow - minRow;
-                                  lineHtml = `<div class="example-connector-line" style="--steps: ${steps};"></div>`;
-                                }
-                              }
-
-                              if (g === "●") {
-                                return `<div class="example-control-dot">${lineHtml}</div>`;
-                              }
-
-                              let gateTex = g;
-                              if (g === "Rx") {
-                                gateTex = "R_x";
-                              } else if (g === "Ry") {
-                                gateTex = "R_y";
-                              } else if (g === "Rz") {
-                                gateTex = "R_z";
-                              } else if (g === "CP") {
-                                gateTex = "P";
-                              }
-
-                              if (g === "CX") {
-                                return `<div class="example-gate example-empty example-gate-relative"><div class="example-target-symbol"></div>${lineHtml}</div>`;
-                              }
-                              if (g === "SWAP") {
-                                return `<div class="example-gate example-empty example-gate-relative"><div class="example-swap-symbol">${Icons.swap}</div>${lineHtml}</div>`;
-                              }
-                              if (g === "M") {
-                                return `<div class="example-gate">${GateMath.toHTML("\\mathcal{M}")}${lineHtml}</div>`;
-                              }
-                              if (g === "H") {
-                                return `<div class="example-gate">${GateMath.toHTML("\\mathcal{H}")}${lineHtml}</div>`;
-                              }
-
-                              return `<div class="example-gate">${GateMath.toHTML(`\\mathbf{${gateTex}}`)}${lineHtml}</div>`;
-                            })
-                            .join("")}
-                      </div>
-                    </div>
-                  `,
-                    ).join("")}
-                </div>` : `
-                <div class="example-matrix-preview">
-                    ${(() => {
-                      let tex = ex.preview.replace(/w2/g, "\\omega^2").replace(/w/g, "\\omega");
-                      tex = tex.replace(/ /g, " & ");
-                      tex = tex.replace(/\n\n/g, " \\\\[0.8em] ");
-                      tex = tex.replace(/\n/g, " \\\\ ");
-                      return GateMath.toHTML(`\\begin{matrix} ${tex} \\end{matrix}`);
-                    })()}
-                </div>
-                `}
+                ${renderExampleVisual(ex)}
               </div>
               <div class="example-card-body">
                 <h3>${ex.name}</h3>
