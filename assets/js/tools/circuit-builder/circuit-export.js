@@ -6,6 +6,7 @@ import { CircuitModel } from "./circuit-model.js";
 
 import { exportQiskit } from "../../core/exporters/qiskit-exporter.js";
 import { exportCirq } from "../../core/exporters/cirq-exporter.js";
+import { exportOpenQasm } from "../../core/exporters/openqasm-exporter.js";
 import { exportLatex } from "../../core/exporters/latex-exporter.js";
 import { Icons } from "../../ui/ui-icons.js";
 import { AppState } from "../../core/app-state.js";
@@ -152,10 +153,17 @@ export const ExportManager = (function () {
     showExportModal("Cirq Python Code", code);
   }
 
+  // Generates and displays OpenQASM 3.0 code for the current circuit.
+  function exportToOpenQasm() {
+    const code = exportOpenQasm(getCircuitData());
+    showExportModal("OpenQASM 3.0", code);
+  }
+
   return {
     exportToPNG,
     exportToLatex,
     exportToQiskit,
     exportToCirq,
+    exportToOpenQasm,
   };
 })();

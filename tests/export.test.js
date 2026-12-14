@@ -1,11 +1,13 @@
 // QUANTUM LABS — Export Tests
-// Validates Qiskit, Cirq, and LaTeX code generation from circuit data.
+// Validates Qiskit, Cirq, LaTeX, and OpenQASM 3.0 code generation from circuit data.
 // Run with: node tests/export.test.js
 
 import { createTestSuite, expect } from "./helpers.js";
 import { exportQiskit, formatPythonAngle } from "../assets/js/core/exporters/qiskit-exporter.js";
 import { exportCirq } from "../assets/js/core/exporters/cirq-exporter.js";
+import { exportOpenQasm } from "../assets/js/core/exporters/openqasm-exporter.js";
 import { exportLatex } from "../assets/js/core/exporters/latex-exporter.js";
+
 
 // Helper: build minimal circuit data
 function makeCircuit(numQubits, numCbits, steps, mode = "exact", shots = 1024) {
@@ -468,6 +470,70 @@ export function runExportTests() {
     const code = exportLatex(data);
     expect(code.includes("\\lstick{q_{0} : \\ket{0}}")).toBe(true);
     expect(code.includes("\\lstick{c_{0} : 0}")).toBe(true);
+  });
+
+  // OpenQASM 3.0 tests
+  console.log("\n§ OpenQASM 3.0 Code Generation");
+
+  test("OpenQASM 3.0 header and qubit register", () => {
+    const data = makeCircuit(2, 0, [{ 0: { gate: "H" } }]);
+    const code = exportOpenQasm(data);
+    expect(code.includes("OPENQASM 3.0;")).toBe(true);
+    expect(code.includes('include "stdgates.inc";')).toBe(true);
+    expect(code.includes("qubit[2] q;")).toBe(true);
+    expect(code.includes("\nbit[")).toBe(false);
+    expect(code.includes("h q[0];")).toBe(true);
+  });
+
+  test("OpenQASM 3.0 rotation and multi-qubit gates", () => {
+    const data = makeCircuit(3, 0, [
+      { 0: { gate: "Rx", param: "π/2" }, 1: { gate: "Sdg" }, 2: { gate: "Tdg" } },
+      { 0: { gate: "CNOT", linkedQubits: [0, 1] }, 1: { gate: "CNOT", linkedQubits: [0, 1] } },
+      { 1: { gate: "CP", param: "π/4", linkedQubits: [1, 2] }, 2: { gate: "CP", param: "π/4", linkedQubits: [1, 2] } },
+    ]);
+    const code = exportOpenQasm(data);
+    expect(code.includes("rx(pi / 2) q[0];")).toBe(true);
+    expect(code.includes("sdg q[1];")).toBe(true);
+    expect(code.includes("tdg q[2];")).toBe(true);
+    expect(code.includes("cx q[0], q[1];")).toBe(true);
+    expect(code.includes("cp(pi / 4) q[1], q[2];")).toBe(true);
+  });
+
+  test("OpenQASM 3.0 MCX → ctrl(3) @ x", () => {
+    const data = makeCircuit(4, 0, [{
+      0: { gate: "MCX", linkedQubits: [0, 1, 2, 3] },
+      1: { gate: "MCX", linkedQubits: [0, 1, 2, 3] },
+      2: { gate: "MCX", linkedQubits: [0, 1, 2, 3] },
+      3: { gate: "MCX", linkedQubits: [0, 1, 2, 3] },
+    }]);
+    const code = exportOpenQasm(data);
+    expect(code.includes("ctrl(3) @ x q[0], q[1], q[2], q[3];")).toBe(true);
+  });
+
+  test("OpenQASM 3.0 measurement and classical control", () => {
+    const data = makeCircuit(2, 2, [
+      { 0: { gate: "M", linkedQubits: [0, 2] }, 2: { gate: "M", linkedQubits: [0, 2] } },
+      { 1: { gate: "c-X", linkedQubits: [1, 2] } },
+    ]);
+    const code = exportOpenQasm(data);
+    expect(code.includes("bit[2] c;")).toBe(true);
+    expect(code.includes("c[0] = measure q[0];")).toBe(true);
+    expect(code.includes("if (c[0] == 1) { x q[1]; }")).toBe(true);
+  });
+
+  test("OpenQASM 3.0 U and U_mat decomposition", () => {
+    const uParam = JSON.stringify({ theta: "π/2", phi: "0", lambda: "π" });
+    const matParam = JSON.stringify({
+      name: "Flip",
+      matrix: [[0, 0], [1, 0], [1, 0], [0, 0]],
+    });
+    const data = makeCircuit(1, 0, [
+      { 0: { gate: "U", param: uParam } },
+      { 0: { gate: "U_mat", param: matParam } },
+    ]);
+    const code = exportOpenQasm(data);
+    expect(code.includes("U(pi / 2, 0, pi) q[0];")).toBe(true);
+    expect(code.includes("U(3.141593, 0, 3.141593) q[0]; // Flip")).toBe(true);
   });
 
   return suite.report();

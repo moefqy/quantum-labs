@@ -136,6 +136,9 @@ class CircuitBuilder extends UIComponent {
                 <button class="preset-menu-item" id="btn-export-cirq">
                   <div class="preset-name">Export to Cirq</div>
                 </button>
+                <button class="preset-menu-item" id="btn-export-openqasm">
+                  <div class="preset-name">Export to OpenQASM 3.0</div>
+                </button>
               </div>
             </div>
           </div>

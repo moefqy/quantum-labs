@@ -228,6 +228,12 @@ export function bindToolbar(runSimulation) {
     ExportManager.exportToCirq();
   });
 
+  // Export OpenQASM 3.0
+  document.getElementById("btn-export-openqasm")?.addEventListener("click", () => {
+    exportMenu?.classList.remove("show");
+    ExportManager.exportToOpenQasm();
+  });
+
   // Initial disable check so the palette reflects the current circuit
   updateQubitDisplay();
 }
