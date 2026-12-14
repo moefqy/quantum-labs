@@ -27,6 +27,101 @@ export const BlochSphere = (() => {
   // Derived Bloch coordinates (updated on every setState/applyGate)
   let currentCoords = { x: 0, y: 0, z: 1, theta: 0, phi: 0, purity: 1 };
 
+  // Gate rotation animation and trail state
+  let animRafId = null;
+  let animVec = null;
+  let trailPoints = [];
+
+  // Rotate a Bloch vector around a unit axis using Rodrigues' formula
+  function _rotateVec(v, axis, angle) {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const [nx, ny, nz] = axis;
+    const dot = nx * v.x + ny * v.y + nz * v.z;
+    const cx = ny * v.z - nz * v.y;
+    const cy = nz * v.x - nx * v.z;
+    const cz = nx * v.y - ny * v.x;
+    return {
+      x: v.x * c + cx * s + nx * dot * (1 - c),
+      y: v.y * c + cy * s + ny * dot * (1 - c),
+      z: v.z * c + cz * s + nz * dot * (1 - c),
+    };
+  }
+
+  // Return the Bloch rotation axis and angle for a single-qubit gate
+  function _getGateRotation(gateName, param) {
+    const s2 = 1 / Math.SQRT2;
+    switch (gateName) {
+      case "H": return { axis: [s2, 0, s2], angle: Math.PI };
+      case "X": return { axis: [1, 0, 0], angle: Math.PI };
+      case "Y": return { axis: [0, 1, 0], angle: Math.PI };
+      case "Z": return { axis: [0, 0, 1], angle: Math.PI };
+      case "S": return { axis: [0, 0, 1], angle: Math.PI / 2 };
+      case "Sdg": return { axis: [0, 0, 1], angle: -Math.PI / 2 };
+      case "T": return { axis: [0, 0, 1], angle: Math.PI / 4 };
+      case "Tdg": return { axis: [0, 0, 1], angle: -Math.PI / 4 };
+      case "Rx": return { axis: [1, 0, 0], angle: QuantumGates.parseAngle(param) };
+      case "Ry": return { axis: [0, 1, 0], angle: QuantumGates.parseAngle(param) };
+      case "Rz": return { axis: [0, 0, 1], angle: QuantumGates.parseAngle(param) };
+      default: return null;
+    }
+  }
+
+  // Cancel any in-flight gate rotation animation
+  function _cancelAnim(clearTrail = true) {
+    if (animRafId !== null) {
+      cancelAnimationFrame(animRafId);
+      animRafId = null;
+    }
+    animVec = null;
+    if (clearTrail) {
+      trailPoints = [];
+    }
+  }
+
+  // Animate the Bloch vector along a gate's rotation arc and leave a trail
+  function _animateRotation(startVec, axis, angle) {
+    _cancelAnim(true);
+    const [nx, ny, nz] = axis;
+    const crossLen = Math.hypot(
+      ny * startVec.z - nz * startVec.y,
+      nz * startVec.x - nx * startVec.z,
+      nx * startVec.y - ny * startVec.x,
+    );
+    if (Math.abs(angle) < 1e-4 || crossLen < 1e-4) {
+      draw();
+      return;
+    }
+
+    const duration = 360;
+    const samples = Math.max(16, Math.min(48, Math.round((Math.abs(angle) / Math.PI) * 28)));
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const curAngle = angle * eased;
+      const count = Math.max(2, Math.round(samples * eased));
+
+      trailPoints = [];
+      for (let i = 0; i <= count; i++) {
+        trailPoints.push(_rotateVec(startVec, axis, (curAngle * i) / count));
+      }
+
+      if (t < 1) {
+        animVec = _rotateVec(startVec, axis, curAngle);
+        draw();
+        animRafId = requestAnimationFrame(step);
+      } else {
+        animVec = null;
+        animRafId = null;
+        draw();
+      }
+    };
+
+    animRafId = requestAnimationFrame(step);
+  }
+
   // Get current Bloch coordinates
   function getCoords() {
     return { ...currentCoords };
@@ -62,6 +157,7 @@ export const BlochSphere = (() => {
 
   // Set state from polar and azimuthal angles
   function setFromAngles(theta, phi) {
+    _cancelAnim(true);
     stateRe = [Math.cos(theta / 2), Math.sin(theta / 2) * Math.cos(phi)];
     stateIm = [0, Math.sin(theta / 2) * Math.sin(phi)];
     _computeCoords();
@@ -206,6 +302,13 @@ export const BlochSphere = (() => {
         return;
     }
 
+    const startVec = {
+      x: currentCoords.x,
+      y: currentCoords.y,
+      z: currentCoords.z,
+    };
+    const rot = _getGateRotation(gateName, param);
+
     // Apply 2x2 matrix: new = M * old
     const ar = stateRe[0],
       ai = stateIm[0];
@@ -222,8 +325,12 @@ export const BlochSphere = (() => {
     stateRe = [nar, nbr];
     stateIm = [nai, nbi];
     _computeCoords();
-    draw();
     _updateExplorerInfo();
+    if (rot && canvas && ctx) {
+      _animateRotation(startVec, rot.axis, rot.angle);
+    } else {
+      draw();
+    }
   }
 
   // Canvas / Rendering
@@ -271,6 +378,7 @@ export const BlochSphere = (() => {
 
     // Clean up global listeners and resize observer when Bloch Explorer closes or re-inits
     const cleanup = () => {
+      _cancelAnim(true);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
       EventBus.off("tool:closed", onToolClosed);
@@ -448,12 +556,13 @@ export const BlochSphere = (() => {
     ctx.globalAlpha = 1;
   }
 
-  // Draw state vector
+  // Draw state vector and rotation trail arc
   function drawStateVector(cx, cy, radius) {
-    const { x, y, z, purity } = currentCoords;
+    const { purity } = currentCoords;
     if (purity < 0.01) {
       return;
     }
+    const { x, y, z } = animVec || currentCoords;
 
     const origin = project(0, 0, 0, cx, cy, radius);
     const tip = project(x, z, y, cx, cy, radius);
@@ -468,6 +577,31 @@ export const BlochSphere = (() => {
       const b = parseInt(hex.slice(5, 7), 16);
       return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     };
+
+    // Rotation trail arc and previous-state marker
+    if (trailPoints.length > 1) {
+      ctx.strokeStyle = hexToRgba(hexMolten, 0.45);
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      for (let i = 0; i < trailPoints.length; i++) {
+        const pt = project(trailPoints[i].x, trailPoints[i].z, trailPoints[i].y, cx, cy, radius);
+        if (i === 0) {
+          ctx.moveTo(pt.x, pt.y);
+        } else {
+          ctx.lineTo(pt.x, pt.y);
+        }
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const startPt = project(trailPoints[0].x, trailPoints[0].z, trailPoints[0].y, cx, cy, radius);
+      ctx.strokeStyle = hexToRgba(hexMolten, 0.55);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(startPt.x, startPt.y, 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Vector line
     ctx.strokeStyle = hexMolten;
@@ -618,6 +752,7 @@ export const BlochSphere = (() => {
 
   // Calculate single-qubit Bloch coordinates from a multi-qubit engine state.
   function render(state, qubit) {
+    _cancelAnim(true);
     if (!canvas) {
       init();
     }
@@ -634,6 +769,7 @@ export const BlochSphere = (() => {
 
   // Reset the internal state to |0⟩ and redraws the sphere and UI readouts.
   function clear() {
+    _cancelAnim(true);
     stateRe = [1, 0];
     stateIm = [0, 0];
     _computeCoords();
