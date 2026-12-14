@@ -348,57 +348,28 @@ export const DocumentationPage = (() => {
             <!-- qLDPC Simulator -->
             <div class="docs-section" id="doc-qldpc-simulator">
               <h2>qLDPC Simulator</h2>
-              <p>The <strong>qLDPC Simulator</strong> constructs, verifies, and decodes sparse CSS quantum Low-Density Parity-Check (qLDPC) codes up to ${GateMath.toHTML("N \\le 144")} physical qubits — including IBM's <code>[[144, 12, 12]]</code> Gross Code. Unlike dense stabilizer codes that rely on exponentially large syndrome lookup tables, qLDPC codes keep check weights bounded (${GateMath.toHTML("w_c, w_v = O(1)")}) and decode directly over sparse Tanner graphs.</p>
+              <p>The <strong>qLDPC Simulator</strong> lets you construct, inspect, and decode sparse CSS quantum Low-Density Parity-Check (qLDPC) codes up to ${GateMath.toHTML("N \\le 144")} physical qubits — including IBM's <code>[[144, 12, 12]]</code> Gross Code. Instead of relying on exponentially large lookup tables, it works directly with sparse parity-check matrices and iterative graph decoders.</p>
 
-              <h3>Supported Code Families</h3>
-              <table class="gate-ref-table">
-                <thead>
-                  <tr>
-                    <th>Family</th>
-                    <th>Input Definition</th>
-                    <th>Algebraic Structure</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>Hypergraph Product (HGP)</strong></td>
-                    <td>Two binary matrices ${GateMath.toHTML("H_1, H_2")}</td>
-                    <td>Tillich–Zémor product ${GateMath.toHTML("H_X = [H_1 \\otimes I_{n_2} \\mid I_{r_1} \\otimes H_2^T]")}, ${GateMath.toHTML("H_Z = [I_{n_1} \\otimes H_2 \\mid H_1^T \\otimes I_{r_2}]")} with ${GateMath.toHTML("N = n_1 n_2 + r_1 r_2")} and ${GateMath.toHTML("K = k_1 k_2 + k_1^T k_2^T")}.</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Bivariate Bicycle (BB)</strong></td>
-                    <td>Orders ${GateMath.toHTML("\\ell, m")} and polynomials ${GateMath.toHTML("A(x,y), B(x,y)")}</td>
-                    <td>Group-algebra CSS code over ${GateMath.toHTML("\\mathbb{F}_2[x,y]/(x^\\ell - 1, y^m - 1)")} with ${GateMath.toHTML("H_X = [A \\mid B]")}, ${GateMath.toHTML("H_Z = [B^T \\mid A^T]")}, ${GateMath.toHTML("N = 2\\ell m")}. Supports positive and negative exponents (e.g., <code>x^3 + y + y^2</code>, <code>x^-3 + y^-1 + y^-2</code>).</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Custom Sparse CSS</strong></td>
-                    <td>Binary matrices ${GateMath.toHTML("H_X, H_Z")}</td>
-                    <td>Directly validates CSS orthogonality (${GateMath.toHTML("H_X H_Z^T \\equiv 0 \\pmod{2}")}), computes canonical anticommuting logical pairs (${GateMath.toHTML("\\bar{X}_i, \\bar{Z}_j")}), and evaluates exact distance when ${GateMath.toHTML("\\dim(\\ker) \\le 14")}.</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <h3>Pipeline Blocks &amp; Features</h3>
+              <h3>Features</h3>
               <ul>
-                <li><strong>Encoder</strong>: Shows the logical encoding map ${GateMath.toHTML("|0\\rangle^{\\otimes r} \\otimes |\\psi\\rangle \\mapsto |\\psi_L\\rangle")}, algebraic construction proof, CSS orthogonality verification, code parameters (${GateMath.toHTML("N, K, d")}), and CSS homology basis dimensions.</li>
-                <li><strong>Quantum Channels</strong>: Defines the CSS Pauli error model ${GateMath.toHTML("E \\propto X^{e_X} Z^{e_Z}")}, the ${GateMath.toHTML("2N + 1")} single-qubit CSS error space, and decoupled syndrome equations ${GateMath.toHTML("s_Z = H_Z e_X")}, ${GateMath.toHTML("s_X = H_X e_Z")}.</li>
-                <li><strong>Stabilizer</strong>: Reports sparsity density, check and variable degrees (${GateMath.toHTML("w_c, w_v")}), 4-cycle counts (${GateMath.toHTML("c_4")}), and independent check rank (${GateMath.toHTML("r")}), with exact binary matrices for ${GateMath.toHTML("N \\le 20")} and clickable <code>spy(H_X)</code> / <code>spy(H_Z)</code> heatmaps that expand interactive stabilizer circuits.</li>
-                <li><strong>Syndrome Processing</strong>: Steps through each ${GateMath.toHTML("X")}- and ${GateMath.toHTML("Z")}-check ancilla extraction circuit alongside its 2D Lattice or Tanner coupler footprint highlighting local vs. long-range couplers (including Bravyi et al. Lemma 4 toric embeddings).</li>
-                <li><strong>Error Correction</strong>: Displays the single-qubit (${GateMath.toHTML("t = 1")}) Knill–Laflamme correctability verdict and an interactive sparse-graph decoder supporting <strong>Bit-Flip</strong> and <strong>Normalized Min-Sum Belief Propagation (BP)</strong> with live binary syndrome readouts and exact, degenerate (${GateMath.toHTML("E\\hat{E} \\in \\mathcal{S}")}), or logical-error verdicts.</li>
+                <li><strong>Code Families &amp; Presets</strong>: Build codes using Hypergraph Product (HGP), Bivariate Bicycle (BB) polynomials, or Custom Sparse CSS matrices, or load presets such as the Toric Code and Gross Code.</li>
+                <li><strong>Sparsity &amp; Matrix Analysis</strong>: Automatically checks CSS orthogonality, computes code parameters (${GateMath.toHTML("[[N, K, d]]")}), and displays interactive <code>spy</code> heatmaps for ${GateMath.toHTML("H_X")} and ${GateMath.toHTML("H_Z")}.</li>
+                <li><strong>Check Circuits &amp; 2D Couplers</strong>: Step through individual ${GateMath.toHTML("X")}- and ${GateMath.toHTML("Z")}-check extraction circuits alongside 2D lattice and Tanner layouts highlighting local vs. long-range couplers.</li>
+                <li><strong>Iterative Decoders</strong>: Inject single-qubit, multi-qubit, or logical errors and test recovery using <strong>Bit-Flip</strong> or <strong>Min-Sum Belief Propagation (BP)</strong> with live binary syndrome readouts.</li>
+                <li><strong>Interactive Pipeline</strong>: Click any block in the pipeline diagram to inspect its underlying math, sparsity plots, check circuits, or live decoder.</li>
               </ul>
 
               <h3>How to use</h3>
               <ol>
                 <li>Open the <strong>qLDPC Simulator</strong> from the Simulator page.</li>
-                <li>Load a preset code from the toolbar (e.g., <code>[[18, 2, 3]] Toric Code</code> or <code>[[144, 12, 12]] Gross Code</code>), or select a family, enter your own matrices or polynomials, and click <strong>Analyze</strong> (or press <code>Ctrl/Cmd + Enter</code>).</li>
-                <li>Inspect the <strong>Syndrome</strong> and <strong>Generator</strong> tabs in the right panel — click any error row in <strong>Syndrome</strong> to open the decoder pre-loaded with that error.</li>
-                <li>Click <strong>Encoder</strong>, <strong>Quantum Channels</strong>, or <strong>Stabilizer</strong> in the pipeline diagram to examine algebraic derivations, sparsity heatmaps, and check circuits.</li>
-                <li>Click <strong>Syndrome Processing</strong> to step through individual check circuits and inspect local vs. long-range 2D couplers.</li>
-                <li>Click <strong>Error Correction</strong> to inject single-qubit, multi-qubit, or logical errors and compare <strong>Bit-Flip</strong> vs. <strong>Min-Sum BP</strong> recovery.</li>
+                <li>Select a preset from the toolbar (e.g., <code>[[18, 2, 3]] Toric Code</code> or <code>[[144, 12, 12]] Gross Code</code>), or pick a code family, enter your own matrices or polynomials, and click <strong>Analyze</strong>.</li>
+                <li>Click <strong>Encoder</strong>, <strong>Quantum Channels</strong>, or <strong>Stabilizer</strong> in the pipeline to view code parameters, sparsity heatmaps, and stabilizer circuits.</li>
+                <li>Click <strong>Syndrome Processing</strong> to step through individual check circuits and inspect their 2D coupler footprints.</li>
+                <li>Click <strong>Error Correction</strong> (or click any row in the <strong>Syndrome</strong> tab) to inject errors and run <strong>Bit-Flip</strong> or <strong>Min-Sum BP</strong> recovery.</li>
               </ol>
 
               <div class="docs-tip">
-                <strong>Note:</strong> The qLDPC Simulator focuses on sparse CSS codes up to ${GateMath.toHTML("N \\le 144")} physical qubits with decoupled ${GateMath.toHTML("X/Z")} checks. For small non-CSS stabilizer codes (such as the <code>[[5, 1, 3]]</code> Perfect Code) or full Pauli lookup tables, use the <strong>QECC Simulator</strong>.
+                <strong>Note:</strong> Use the <strong>qLDPC Simulator</strong> for sparse CSS codes up to ${GateMath.toHTML("N \\le 144")} qubits, and the <strong>QECC Simulator</strong> for small non-CSS stabilizer codes (like the <code>[[5, 1, 3]]</code> Perfect Code) or full Pauli lookup tables.
               </div>
             </div>
 
