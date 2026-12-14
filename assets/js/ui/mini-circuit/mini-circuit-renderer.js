@@ -66,7 +66,7 @@ export const MiniCircuitRenderer = (() => {
 
     // Render the grid cells
     for (let q = 0; q < numQubits; q++) {
-      html += `<div class="et-row-head">${GateMath.toHTML(`|q_{${q}}\\rangle`)}</div>`;
+      html += `<div class="et-row-head">${GateMath.toHTML(`q_{${q}}`)}</div>`;
       for (let s = 0; s < steps.length; s++) {
         const cell = steps[s][q];
         const isWire = cell !== null && cell.role === "wire";

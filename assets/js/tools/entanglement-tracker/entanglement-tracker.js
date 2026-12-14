@@ -730,7 +730,7 @@ class EntanglementTracker extends UIComponent {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      overlaysHtml += `<div class="et-web-label et-web-qubit-lbl" style="left:${x}px;top:${y}px;">${GateMath.toHTML(`|q_{${q}}\\rangle`)}</div>`;
+      overlaysHtml += `<div class="et-web-label et-web-qubit-lbl" style="left:${x}px;top:${y}px;">${GateMath.toHTML(`q_{${q}}`)}</div>`;
 
       let dx = Math.cos(angle);
       let dy = Math.sin(angle);
@@ -769,7 +769,7 @@ class EntanglementTracker extends UIComponent {
             const isEntangled = e.entropy > 0.01;
             return `
             <div class="et-gauge-item">
-              <div class="et-gauge-label">${GateMath.toHTML(`|q_{${e.qubit}}\\rangle`)}</div>
+              <div class="et-gauge-label">${GateMath.toHTML(`q_{${e.qubit}}`)}</div>
               <div class="et-gauge-bar-wrap">
                 <div class="et-gauge-bar ${isEntangled ? "entangled" : ""}" style="width:${pct}%"></div>
               </div>

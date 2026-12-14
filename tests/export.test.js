@@ -463,6 +463,13 @@ export function runExportTests() {
     expect(code.includes("\\targ")).toBe(true);
   });
 
+  test("LaTeX wire labels → q_0 : \\ket{0} and c_0 : 0", () => {
+    const data = makeCircuit(1, 1, [{}]);
+    const code = exportLatex(data);
+    expect(code.includes("\\lstick{q_{0} : \\ket{0}}")).toBe(true);
+    expect(code.includes("\\lstick{c_{0} : 0}")).toBe(true);
+  });
+
   return suite.report();
 }
 

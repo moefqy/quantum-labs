@@ -155,7 +155,7 @@
 
 /* Sa Wire Label */
 .sa-wire-label {
-  width: 44px;
+  width: 38px;
   padding-right: 10px;
   font-family: var(--font-mono);
   font-size: var(--text-base);
@@ -163,6 +163,23 @@
   text-align: right;
   transform: translateY(-2px); /* Optically adjust KaTeX baseline to match wire */
   flex-shrink: 0;
+}
+
+/* Sa Wire Register Name (above wire lead-in) */
+.sa-wire-name {
+  position: absolute;
+  bottom: calc(50% + 4px);
+  left: 10px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1;
+  color: var(--ash);
+  user-select: none;
+  pointer-events: none;
+}
+
+.sa-wire-name .katex {
+  font-size: 0.9em;
 }
 
 /* Sa Wire Line */

@@ -63,8 +63,8 @@ export function exportLatex(circuitData) {
     const isCbit = w >= numQubits;
     const wireToken = isCbit ? "\\cw" : "\\qw";
     const stick = isCbit
-      ? `  \\lstick{c_{${w - numQubits}}}`
-      : `  \\lstick{\\ket{q_{${w}}}}`;
+      ? `  \\lstick{c_{${w - numQubits}} : 0}`
+      : `  \\lstick{q_{${w}} : \\ket{0}}`;
     const parts = [stick];
 
     for (let s = 0; s < numSteps; s++) {

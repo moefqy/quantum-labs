@@ -20,8 +20,8 @@
 
 /* Qubit Label */
 .qubit-label {
-  width: 50px;
-  padding-right: var(--sp-3);
+  width: 40px;
+  padding-right: var(--sp-2);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -29,6 +29,28 @@
   text-align: right;
   user-select: none;
   flex-shrink: 0;
+}
+
+/* Wire Register Name (above wire lead-in) */
+.wire-name {
+  position: absolute;
+  bottom: calc(50% + 4px);
+  left: 10px;
+  z-index: var(--z-elevated);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1;
+  color: var(--ash);
+  user-select: none;
+  pointer-events: none;
+}
+
+.wire-name .katex {
+  font-size: 0.95em;
+}
+
+.cbit-wire .wire-name {
+  bottom: calc(50% + 5px);
 }
 
 /* Qubit Wire */
@@ -76,7 +98,7 @@
   align-items: center;
   gap: 8px;
   height: 100%;
-  padding: 0 8px;
+  padding: 0 8px 0 36px;
   transition: background var(--duration-fast);
 }
 

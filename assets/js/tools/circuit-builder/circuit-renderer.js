@@ -36,19 +36,22 @@ export const CircuitRenderer = (() => {
       row.className = isCbit ? "qubit-row cbit-row" : "qubit-row";
       row.dataset.qubit = q;
 
-      // Label
+      // Initial state label
       const label = document.createElement("div");
       label.className = "qubit-label";
-      if (isCbit) {
-        label.innerHTML = GateMath.toHTML(`c_{${cbitIndex}}`);
-      } else {
-        label.innerHTML = GateMath.toHTML(`|q_{${q}}\\rangle`);
-      }
+      label.innerHTML = isCbit ? GateMath.toHTML("0") : GateMath.toHTML("|0\\rangle");
       row.appendChild(label);
 
-      // Wire with gate slots
+      // Wire with register name lead-in and gate slots
       const wire = document.createElement("div");
       wire.className = isCbit ? "qubit-wire cbit-wire" : "qubit-wire";
+
+      const wireName = document.createElement("span");
+      wireName.className = "wire-name";
+      wireName.innerHTML = isCbit
+        ? GateMath.toHTML(`c_{${cbitIndex}}`)
+        : GateMath.toHTML(`q_{${q}}`);
+      wire.appendChild(wireName);
 
       const slots = document.createElement("div");
       slots.className = "gate-slots";

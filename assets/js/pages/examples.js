@@ -16,7 +16,7 @@ export const ExamplesPage = (() => {
       name: "Bell State",
       url: "?qubits=2&cbits=0&steps=8&mode=exact&shots=0&gates=0:0:H:;1:0,1:CNOT:",
       desc: () =>
-        `The simplest entangled state. Apply Hadamard to ${GateMath.toHTML("|q_0\\rangle")}, then CNOT to entangle ${GateMath.toHTML("|q_0\\rangle")} and ${GateMath.toHTML("|q_1\\rangle")}. Measurement outcomes are always correlated.`,
+        `The simplest entangled state. Apply Hadamard to ${GateMath.toHTML("q_0")}, then CNOT to entangle ${GateMath.toHTML("q_0")} and ${GateMath.toHTML("q_1")}. Measurement outcomes are always correlated.`,
       qubits: 2,
       preview: [
         ["H", "●"],
@@ -469,7 +469,7 @@ export const ExamplesPage = (() => {
             { length: Math.min(ex.qubits, 3) },
             (_, q) => `
             <div class="example-wire">
-              <span class="example-qubit-label">${GateMath.toHTML(`|q_${q}\\rangle`)}</span>
+              <span class="example-qubit-label">${GateMath.toHTML("|0\\rangle")}</span>
               <div class="example-wire-line">
                 ${(ex.preview[q] || [])
                   .map((g, col) => {
