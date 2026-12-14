@@ -49,6 +49,17 @@ export function runEngineTests() {
     expect(out[2][0]).toBeCloseTo(1);
   });
 
+  test("multiplyMatrices: X · Y = iZ", () => {
+    const X = QuantumGates.get("X").matrix;
+    const Y = QuantumGates.get("Y").matrix;
+    const to2D = (m) => [[m[0], m[1]], [m[2], m[3]]];
+    const prod = QuantumMath.multiplyMatrices(to2D(X), to2D(Y));
+    expect(prod[0][0][0]).toBeCloseTo(0);
+    expect(prod[0][0][1]).toBeCloseTo(1);
+    expect(prod[1][1][0]).toBeCloseTo(0);
+    expect(prod[1][1][1]).toBeCloseTo(-1);
+  });
+
   test("getProbabilities: correctly calculates |c_i|^2", () => {
     const state = {
       real: new Float64Array([SQRT2_INV, 0, 0, SQRT2_INV]),

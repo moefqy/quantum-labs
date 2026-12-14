@@ -328,6 +328,36 @@ export const QuantumMath = (() => {
     return outVec;
   }
 
+  // Matrix-Matrix Multiplication
+  function multiplyMatrices(A, B) {
+    if (!Array.isArray(A) || !Array.isArray(B) || !A.length || !B.length) {
+      return [];
+    }
+    const rows = A.length;
+    const inner = B.length;
+    const cols = Array.isArray(B[0]) ? B[0].length : 0;
+    if (!Array.isArray(A[0]) || A[0].length !== inner || cols === 0) {
+      return [];
+    }
+
+    const out = [];
+    for (let r = 0; r < rows; r++) {
+      const row = [];
+      for (let c = 0; c < cols; c++) {
+        let sr = 0;
+        let si = 0;
+        for (let k = 0; k < inner; k++) {
+          const [pr, pi] = cmul(A[r][k][0], A[r][k][1], B[k][c][0], B[k][c][1]);
+          sr += pr;
+          si += pi;
+        }
+        row.push([sr, si]);
+      }
+      out.push(row);
+    }
+    return out;
+  }
+
 // Checks if a 2x2 complex matrix is unitary: U†U = I
 // matrix: [[r,i], [r,i], [r,i], [r,i]] (row-major: m00, m01, m10, m11)
 // Returns true if all three unitary conditions hold within epsilon tolerance.
@@ -557,6 +587,7 @@ function decomposeUnitary2x2(matrix) {
     getProbabilities,
     tensorProduct2x2,
     multiplyMatrixVector,
+    multiplyMatrices,
     isUnitary2x2,
     enforceUnitary2x2_qr,
     enforceUnitary2x2_polar,

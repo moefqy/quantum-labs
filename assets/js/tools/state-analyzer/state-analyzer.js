@@ -2,16 +2,32 @@
 // Interactive step-by-step playground for computing tensor products,
 // visualizing unitary matrices, and analyzing state vectors.
 
+import { CircuitEditor } from "../circuit-builder/circuit-editor.js";
+import { EventBus } from "../../core/event-bus.js";
 import { GateMath } from "../../core/math-renderer.js";
-import { QuantumMath } from "../../core/quantum-math.js";
+import { GateSymbolRenderer } from "../../core/gate-symbol-renderer.js";
 import { QuantumGates } from "../../core/quantum-gates.js";
+import { MiniCircuitRenderer } from "../../ui/mini-circuit/mini-circuit-renderer.js";
 import { UI } from "../../ui/ui-helpers.js";
 import { Icons } from "../../ui/ui-icons.js";
 import { UIComponent } from "../../ui/ui-component.js";
 import { App } from "../../app.js";
+import { StateAnalyzerMath } from "./state-analyzer-math.js";
 
 // Available gates in the state analyzer
-const SA_SINGLE_GATES = ["I", "H", "X", "Y", "Z", "S", "Sdg", "T", "Tdg"];
+const SA_GATES = ["H", "X", "Y", "Z", "S", "Sdg", "T", "Tdg", "CNOT", "CY", "CZ", "SWAP"];
+
+// Gate palette for the state analyzer
+const SA_PALETTE_GATES = SA_GATES.map((key) => {
+  const g = QuantumGates.get(key);
+  return {
+    gate: key,
+    label: g.palette.label,
+    name: g.name,
+    desc: g.palette.desc || "",
+    multi: g.type === "multi",
+  };
+});
 
 // State Analyzer component
 class StateAnalyzer extends UIComponent {
@@ -19,10 +35,13 @@ class StateAnalyzer extends UIComponent {
   constructor() {
     super();
     this.state = {
-      numQubits: 1,
-      q0Gate: "H",
-      q1Gate: "I",
+      numQubits: 2,
+      steps: StateAnalyzerMath.initSteps(2),
+      selectedGate: null,
     };
+    this.saPending = null;
+    this.editor = null;
+    this._cleanupBindings = null;
   }
 
   // Render the UI HTML template
@@ -32,12 +51,12 @@ class StateAnalyzer extends UIComponent {
         <!-- Left: Controls -->
         <div class="sa-controls ql-bottom-sheet">
           ${UI.groupHeader("SYSTEM CONFIGURATION")}
-          <!-- Qubit Toggle -->
+
           ${UI.accordion(
             "sa-acc-qubits",
             "Register Size",
             `
-              <div class="ql-toggle-group">
+              <div class="ql-toggle-group" id="sa-qubit-toggle">
                 <button class="ql-toggle-btn" data-q="1">1 Qubit</button>
                 <button class="ql-toggle-btn" data-q="2">2 Qubits</button>
               </div>
@@ -45,58 +64,36 @@ class StateAnalyzer extends UIComponent {
           )}
 
           ${UI.groupHeader("APPLY OPERATIONS")}
-          <!-- Gate palette for q0 -->
+
           ${UI.accordion(
-            "sa-acc-q0",
-            "Qubit 0",
+            "sa-acc-palette",
+            "Quantum Gates",
             `
-              <div class="ql-gate-grid" id="sa-grid-q0">
-                ${SA_SINGLE_GATES.map((id) => {
-                  const g = QuantumGates.get(id);
-                  return `
-                    <div class="ql-gate-btn sa-gate-btn-q0" data-gate="${id}" data-qubit="0"${g.palette?.desc ? ` data-desc="${g.palette.desc}"` : ""}>
-                      <span class="ql-gate-sym">${GateMath.toHTML(g.palette ? g.palette.label : `\\mathbf{${id}}`)}</span>
-                      <span class="ql-gate-label">${g.name}</span>
-                    </div>
-                  `;
-                }).join("")}
-                <div class="ql-gate-btn sa-gate-multi sa-gate-btn-q0" data-gate="CX01" data-qubit="0">
-                  <span class="ql-gate-sym">${GateMath.toHTML("\\mathbf{CX}")}</span>
-                  <span class="ql-gate-label">q₀→q₁</span>
-                </div>
+              <div class="et-palette" id="sa-palette">
+                ${SA_PALETTE_GATES.map(
+                  (g) => `
+                  <button class="ql-gate-btn et-palette-btn ${g.multi ? "et-multi" : ""}" data-gate="${g.gate}"${g.desc ? ` data-desc="${g.desc}"` : ""}>
+                    <span class="ql-gate-sym">${GateMath.toHTML(g.label)}</span>
+                    <span class="ql-gate-label">${g.name}</span>
+                  </button>`,
+                ).join("")}
               </div>
+              <div class="et-palette-hint" id="sa-palette-hint">Click a gate to select, then click a circuit slot.</div>
           `,
           )}
 
-          <!-- Gate palette for q1 -->
-          <div id="sa-q1-wrapper">
-            ${UI.accordion(
-              "sa-acc-q1",
-              "Qubit 1",
-              `
-                <div class="ql-gate-grid" id="sa-grid-q1">
-                  ${SA_SINGLE_GATES.map((id) => {
-                    const g = QuantumGates.get(id);
-                    return `
-                      <div class="ql-gate-btn sa-gate-btn-q1" data-gate="${id}" data-qubit="1"${g.palette?.desc ? ` data-desc="${g.palette.desc}"` : ""}>
-                        <span class="ql-gate-sym">${GateMath.toHTML(g.palette ? g.palette.label : `\\mathbf{${id}}`)}</span>
-                        <span class="ql-gate-label">${g.name}</span>
-                      </div>
-                    `;
-                  }).join("")}
-                  <div class="ql-gate-btn sa-gate-multi sa-gate-btn-q1" data-gate="CX10" data-qubit="1">
-                    <span class="ql-gate-sym">${GateMath.toHTML("\\mathbf{CX}")}</span>
-                    <span class="ql-gate-label">q₁→q₀</span>
-                  </div>
-                </div>
-                <div id="sa-q1-hint"></div>
-            `,
-            )}
-          </div>
+          ${UI.accordion(
+            "sa-acc-circuit",
+            "Circuit Design",
+            `
+              <div class="et-circuit" id="sa-circuit-grid"></div>
+              <div class="et-palette-hint mt-3">Double-click a gate to delete it.</div>
+          `,
+          )}
         </div>
 
         <!-- Right: Output -->
-        <div class="sa-output">
+        <div class="sa-output" id="sa-output">
           <!-- Circuit Preview -->
           <div class="sa-card sa-open">
             <div class="sa-card-head">
@@ -108,7 +105,7 @@ class StateAnalyzer extends UIComponent {
 
           <!-- Step 1: Initial State -->
           <div class="sa-card sa-open">
-            <div class="sa-card-head sa-toggle" data-target="sa-step1">
+            <div class="sa-card-head sa-toggle">
               <span class="sa-step-num">Step 1</span>
               <span class="sa-step-title">Initial State |ψ<sub>in</sub>⟩</span>
               ${Icons.chevronDown}
@@ -116,9 +113,9 @@ class StateAnalyzer extends UIComponent {
             <div class="sa-card-body sa-collapsible" id="sa-step1"></div>
           </div>
 
-          <!-- Step 2: Unitary + Multiplication -->
+          <!-- Step 2: Apply Unitary -->
           <div class="sa-card sa-open">
-            <div class="sa-card-head sa-toggle" data-target="sa-step2">
+            <div class="sa-card-head sa-toggle">
               <span class="sa-step-num">Step 2</span>
               <span class="sa-step-title">Apply Unitary</span>
               ${Icons.chevronDown}
@@ -128,7 +125,7 @@ class StateAnalyzer extends UIComponent {
 
           <!-- Result -->
           <div class="sa-card sa-card-result sa-open">
-            <div class="sa-card-head sa-toggle" data-target="sa-step3">
+            <div class="sa-card-head sa-toggle">
               <span class="sa-step-num">Result</span>
               <span class="sa-step-title">Final State |ψ<sub>out</sub>⟩</span>
               ${Icons.chevronDown}
@@ -148,13 +145,11 @@ class StateAnalyzer extends UIComponent {
   // Get references to DOM elements
   bindElements() {
     this.elements = {
-      toggleBtns: this.container.querySelectorAll(".ql-toggle-btn"),
-      q0Btns: this.container.querySelectorAll(".sa-gate-btn-q0"),
-      q1Btns: this.container.querySelectorAll(".sa-gate-btn-q1"),
-      q1Wrapper: this.container.querySelector("#sa-q1-wrapper"),
-      q1Hint: this.container.querySelector("#sa-q1-hint"),
-      gridQ0: this.container.querySelector("#sa-grid-q0"),
-      gridQ1: this.container.querySelector("#sa-grid-q1"),
+      toggleBtns: this.container.querySelectorAll("#sa-qubit-toggle .ql-toggle-btn"),
+      paletteBtns: this.container.querySelectorAll("#sa-palette .et-palette-btn"),
+      paletteHint: this.container.querySelector("#sa-palette-hint"),
+      circuitGrid: this.container.querySelector("#sa-circuit-grid"),
+      output: this.container.querySelector("#sa-output"),
       circuit: this.container.querySelector("#sa-circuit"),
       step1: this.container.querySelector("#sa-step1"),
       step2: this.container.querySelector("#sa-step2"),
@@ -164,223 +159,335 @@ class StateAnalyzer extends UIComponent {
 
   // Bind DOM events
   bindEvents() {
+    UI.bindMobileToggle(".sa-controls");
+    UI.bindAccordions(this.container);
+    App.bindTooltips();
+
+    if (this._cleanupBindings) {
+      this._cleanupBindings();
+    }
+
+    // Register size toggle
     this.elements.toggleBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         const numQubits = parseInt(btn.dataset.q, 10);
-        let q0Gate = this.state.q0Gate;
-        let q1Gate = this.state.q1Gate;
-        if (numQubits === 1 && q0Gate.startsWith("CX")) {
-          q0Gate = "H";
-        }
-        if (numQubits === 1) {
-          q1Gate = "I";
-        }
-        this.setState({ numQubits, q0Gate, q1Gate });
-      });
-    });
-
-    this.elements.q0Btns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (btn.classList.contains("disabled")) {
+        if (numQubits === this.state.numQubits) {
           return;
         }
-        let q0Gate = btn.dataset.gate;
-        let q1Gate = this.state.q1Gate;
-        if (q0Gate.startsWith("CX")) {
-          q1Gate = "I";
+        this.saPending = null;
+        this.editor?.clearPending();
+        let selectedGate = this.state.selectedGate;
+        if (numQubits === 1 && SA_PALETTE_GATES.find((g) => g.gate === selectedGate)?.multi) {
+          this.editor?.clearSelectedGate();
+          selectedGate = null;
         }
-        this.setState({ q0Gate, q1Gate });
+        const steps = StateAnalyzerMath.resizeSteps(this.state.steps, numQubits, StateAnalyzerMath.MAX_STEPS);
+        this.setState({ numQubits, steps, selectedGate });
       });
     });
 
-    this.elements.q1Btns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (btn.classList.contains("disabled")) {
-          return;
-        }
-        let q0Gate = this.state.q0Gate;
-        let q1Gate = btn.dataset.gate;
-        if (q1Gate.startsWith("CX")) {
-          q0Gate = "I";
-        }
-        this.setState({ q0Gate, q1Gate });
-      });
+    // Collapsible output cards
+    this.elements.output.addEventListener("click", (e) => {
+      const head = e.target.closest(".sa-toggle");
+      if (!head) {
+        return;
+      }
+      const card = head.closest(".sa-card");
+      const body = card?.querySelector(".sa-collapsible");
+      if (card && body) {
+        card.classList.toggle("sa-open");
+        body.classList.toggle("sa-collapsed");
+      }
     });
 
-    // Accordions
-    this.container.querySelectorAll(".sa-toggle").forEach((head) => {
-      head.addEventListener("click", () => {
-        const card = head.closest(".sa-card");
-        const body = card.querySelector(".sa-collapsible");
-        if (card.classList.contains("sa-open")) {
-          card.classList.remove("sa-open");
-          body.classList.add("sa-collapsed");
+    const saRoot = this.container.querySelector(".sa");
+
+    // Handle gate selection and outside-click clearing
+    const onDocClick = (e) => {
+      if (!saRoot || !document.body.contains(saRoot) || !saRoot.contains(e.target)) {
+        return;
+      }
+
+      const filledCell = e.target.closest(".et-cell-filled");
+      if (filledCell && !this.state.selectedGate) {
+        saRoot.querySelectorAll(".et-cell-filled.selected").forEach((g) => g.classList.remove("selected"));
+        filledCell.classList.add("selected");
+        return;
+      }
+
+      if (
+        !e.target.closest(".et-palette-btn") &&
+        !e.target.closest(".et-cell") &&
+        !e.target.closest(".sa-output") &&
+        !e.target.closest(".ql-mobile-toggle")
+      ) {
+        this.editor?.clearSelectedGate();
+        if (this.state.selectedGate !== null) {
+          this.setState({ selectedGate: null });
         } else {
-          card.classList.add("sa-open");
-          body.classList.remove("sa-collapsed");
+          this.updatePaletteHint("Click a gate to select, then click a circuit slot.");
         }
-      });
+        saRoot.querySelectorAll(".et-cell-filled.selected").forEach((g) => g.classList.remove("selected"));
+      }
+    };
+
+    // Detach listeners, observer, and editor bindings on close
+    const cleanup = () => {
+      document.removeEventListener("click", onDocClick);
+      EventBus.off("tool:closed", onToolClosed);
+      observer.disconnect();
+      this.saPending = null;
+      this.state.selectedGate = null;
+      if (this.editor && typeof this.editor.destroy === "function") {
+        this.editor.destroy();
+        this.editor = null;
+      }
+      if (this._cleanupBindings === cleanup) {
+        this._cleanupBindings = null;
+      }
+    };
+
+    // Clean up when the State Analyzer modal closes
+    const onToolClosed = (toolId) => {
+      if (!toolId || toolId === "state-analyzer") {
+        cleanup();
+      }
+    };
+
+    const observer = new MutationObserver(() => {
+      if (!saRoot || !document.body.contains(saRoot)) {
+        cleanup();
+      }
     });
-    UI.bindAccordions(this.container);
-    UI.bindMobileToggle(".sa-controls");
-    App.bindTooltips();
+
+    document.addEventListener("click", onDocClick);
+    EventBus.on("tool:closed", onToolClosed);
+    if (saRoot) {
+      observer.observe(this.container, { childList: true });
+    }
+    this._cleanupBindings = cleanup;
+
+    // Create the shared CircuitEditor instance for the mini circuit
+    const paletteContainer = this.container.querySelector("#sa-palette");
+    const gridContainer = this.elements.circuitGrid;
+    if (paletteContainer && gridContainer) {
+      this.editor = CircuitEditor.create({
+        gridContainer,
+        paletteContainer,
+        paletteSelector: ".et-palette-btn",
+        onSelectChange: (gate) => {
+          this.setState({ selectedGate: gate });
+        },
+        getGateInfo: (gate) => {
+          const g = SA_PALETTE_GATES.find((p) => p.gate === gate);
+          if (!g) {
+            return null;
+          }
+          return {
+            type: g.multi ? "multi" : "single",
+            targets: 2,
+            name: g.name,
+            param: false,
+          };
+        },
+        onMove: (oldStep, oldQubit, newStep, newQubit) => {
+          const { steps, numQubits } = this.state;
+          const gateData = steps[oldStep]?.[oldQubit];
+          if (!gateData?.gate) {
+            return;
+          }
+          const deltaQ = newQubit - oldQubit;
+          const qubits = gateData.linkedQubits ? [...gateData.linkedQubits] : [oldQubit];
+          const newQubits = qubits.map((q) => q + deltaQ);
+          if (newQubits.some((q) => q < 0 || q >= numQubits)) {
+            return;
+          }
+
+          const newSteps = steps.map((s) => [...s]);
+          qubits.forEach((q) => {
+            newSteps[oldStep][q] = null;
+          });
+          newQubits.forEach((q) => this.clearLinkedCell(newSteps[newStep], q));
+          this.writeGate(newSteps[newStep], gateData.gate, newQubits);
+          this.setState({ steps: newSteps });
+        },
+        onPlace: (step, gate, qubits) => {
+          const newSteps = this.state.steps.map((s) => [...s]);
+          qubits.forEach((q) => this.clearLinkedCell(newSteps[step], q));
+          this.writeGate(newSteps[step], gate, qubits);
+          this.saPending = null;
+          this.setState({ steps: newSteps });
+        },
+        onDelete: (step, qubit) => {
+          this.clearCell(step, qubit);
+        },
+        onPendingChange: (pending) => {
+          this.saPending = pending;
+          this.buildCircuitGrid();
+          this.syncPaletteHint();
+        },
+      });
+    }
   }
 
-  // Render the component into the DOM
-  render() {
-    const { numQubits, q0Gate, q1Gate } = this.state;
-    const is2 = numQubits === 2;
-    const isCNOT = q0Gate === "CX01" || q1Gate === "CX10";
+  // Clear a cell and any linked multi-qubit partner in a step column
+  clearLinkedCell(stepArr, wire) {
+    const existing = stepArr[wire];
+    if (!existing) {
+      return;
+    }
+    if (existing.linkedQubits && existing.linkedQubits.length > 1) {
+      existing.linkedQubits.forEach((lq) => {
+        stepArr[lq] = null;
+      });
+    } else {
+      stepArr[wire] = null;
+    }
+  }
 
-    // Update Control State
+  // Write a single or two-qubit gate into a step column
+  writeGate(stepArr, gate, qubits) {
+    if (qubits.length === 1) {
+      stepArr[qubits[0]] = { gate, role: "single" };
+    } else {
+      const [controlQ, targetQ] = qubits;
+      stepArr[controlQ] = { gate, role: "control", linkedQubits: [...qubits] };
+      stepArr[targetQ] = { gate, role: "target", linkedQubits: [...qubits] };
+    }
+  }
+
+  // Update palette hint text
+  updatePaletteHint(msg) {
+    if (this.elements.paletteHint) {
+      this.elements.paletteHint.textContent = msg;
+    }
+  }
+
+  // Sync palette hint text to current selection or pending multi-gate
+  syncPaletteHint() {
+    if (this.saPending) {
+      this.updatePaletteHint(`Now click the TARGET qubit in column T${this.saPending.step + 1}.`);
+      return;
+    }
+    const { selectedGate } = this.state;
+    if (!selectedGate) {
+      this.updatePaletteHint("Click a gate to select, then click a circuit slot.");
+      return;
+    }
+    const g = SA_PALETTE_GATES.find((p) => p.gate === selectedGate);
+    this.updatePaletteHint(
+      g?.multi
+        ? "Click the CONTROL qubit in the circuit."
+        : "Click a circuit slot to place the gate.",
+    );
+  }
+
+  // Clear cell
+  clearCell(step, qubit) {
+    const { steps } = this.state;
+    if (!steps[step]?.[qubit]) {
+      return;
+    }
+    const newSteps = steps.map((s) => [...s]);
+    this.clearLinkedCell(newSteps[step], qubit);
+    this.setState({ steps: newSteps });
+  }
+
+  // Render mini-circuit grid
+  buildCircuitGrid() {
+    if (!this.elements.circuitGrid) {
+      return;
+    }
+    MiniCircuitRenderer.render(
+      this.elements.circuitGrid,
+      {
+        numQubits: this.state.numQubits,
+        steps: this.state.steps,
+        pendingMulti: this.saPending,
+        showAddStep: false,
+      },
+      this.editor,
+    );
+  }
+
+  // Render component state to the DOM
+  render() {
+    const { numQubits, steps, selectedGate } = this.state;
+    const is2 = numQubits === 2;
+
     this.elements.toggleBtns.forEach((b) => {
       b.classList.toggle("active", parseInt(b.dataset.q, 10) === numQubits);
     });
 
-    // Hide/Show Q1 wrapper based on qubit count
-    this.elements.q1Wrapper.style.display = is2 ? "block" : "none";
-
-    // Update Q0 Buttons
-    this.elements.q0Btns.forEach((b) => {
-      const g = b.dataset.gate;
-      const lockedByCX10 = is2 && q1Gate === "CX10";
-      b.classList.toggle("selected", !lockedByCX10 && q0Gate === g);
-      b.classList.toggle("disabled", lockedByCX10 && g !== "CX01");
-      if (g === "CX01") {
-        b.style.display = is2 ? "flex" : "none";
-      }
+    this.elements.paletteBtns.forEach((b) => {
+      const disabled = !is2 && b.classList.contains("et-multi");
+      b.classList.toggle("disabled", disabled);
+      b.classList.toggle("active", !disabled && b.dataset.gate === selectedGate);
+      b.disabled = disabled;
     });
-    // Keep gridQ0 interactive so CX01 remains clickable when CX10 is selected
-    this.elements.gridQ0.classList.remove("sa-disabled");
 
-    // Update Q1 Buttons
-    if (is2) {
-      this.elements.q1Btns.forEach((b) => {
-        const g = b.dataset.gate;
-        const lockedByCX01 = q0Gate === "CX01";
-        b.classList.toggle("selected", !lockedByCX01 && q1Gate === g);
-        b.classList.toggle("disabled", lockedByCX01 && g !== "CX10");
-      });
-      this.elements.gridQ1.classList.remove("sa-disabled");
-      this.elements.q1Hint.innerHTML =
-        q0Gate === "CX01" || q1Gate === "CX10"
-          ? '<small class="sa-hint">CNOT spans both qubits.</small>'
-          : "";
-    }
+    this.syncPaletteHint();
+    this.buildCircuitGrid();
 
-    // Math Calculations
-    let initVec = is2
-      ? [
-          [1, 0],
-          [0, 0],
-          [0, 0],
-          [0, 0],
-        ]
-      : [
-          [1, 0],
-          [0, 0],
-        ];
-    let U, gateAFlat, gateBFlat;
-
-    if (!is2) {
-      gateAFlat = this.getMat(q0Gate);
-      U = this.to2D(gateAFlat);
-    } else if (isCNOT) {
-      U = q0Gate === "CX01" ? this.CX01 : this.CX10;
-    } else {
-      gateAFlat = this.getMat(q0Gate);
-      gateBFlat = this.getMat(q1Gate);
-      U = QuantumMath.tensorProduct2x2(gateAFlat, gateBFlat);
-    }
-
-    const outVec = QuantumMath.multiplyMatrixVector(U, initVec);
-
-    this.renderCircuit(is2, isCNOT, q0Gate, q1Gate);
+    const analysis = StateAnalyzerMath.analyzeCircuit(numQubits, steps);
+    this.renderCircuit(analysis);
     this.renderStep1(is2);
-    this.renderStep2(
-      is2,
-      isCNOT,
-      q0Gate,
-      q1Gate,
-      gateAFlat,
-      gateBFlat,
-      U,
-      initVec,
-      outVec,
-    );
-    this.renderStep3(outVec, is2);
+    this.renderStep2(analysis);
+    this.renderStep3(analysis);
   }
 
-  // Format gate key as proper LaTeX symbol (e.g. Sdg -> \mathbf{S}^\dagger)
-  gateTex(gate) {
-    if (gate === "Sdg") return "\\mathbf{S}^\\dagger";
-    if (gate === "Tdg") return "\\mathbf{T}^\\dagger";
-    return `\\mathbf{${gate}}`;
-  }
-
-  // Render circuit visualization
-  renderCircuit(is2, isCNOT, q0Gate, q1Gate) {
-    const el = this.elements.circuit;
+  // Render circuit preview
+  renderCircuit(analysis) {
+    const { numQubits, activeStepCount } = analysis;
+    const { steps } = this.state;
     const ket0 = GateMath.toHTML("|0\\rangle");
-    let html = "";
-    if (!is2) {
-      html += `
-        <div class="sa-wire-row">
-          <span class="sa-wire-label">${ket0}</span>
-          <div class="sa-wire-line"><span class="sa-wire-name">${GateMath.toHTML("q_0")}</span><div class="sa-wire-gate">${GateMath.toHTML(this.gateTex(q0Gate))}</div></div>
-        </div>`;
-    } else if (isCNOT) {
-      const ctrlOnTop = q0Gate === "CX01";
-      html += `
-        <div class="sa-wire-row">
-          <span class="sa-wire-label">${ket0}</span>
-          <div class="sa-wire-line">
-            <span class="sa-wire-name">${GateMath.toHTML("q_0")}</span>
-            ${ctrlOnTop ? '<div class="sa-wire-ctrl" id="sa-ctrl-dot"></div>' : `<div class="sa-wire-gate" id="sa-targ-gate">${GateMath.toHTML("\\mathbf{CX}")}</div>`}
-          </div>
-        </div>
-        <div class="sa-wire-row">
-          <span class="sa-wire-label">${ket0}</span>
-          <div class="sa-wire-line">
-            <span class="sa-wire-name">${GateMath.toHTML("q_1")}</span>
-            ${ctrlOnTop ? `<div class="sa-wire-gate" id="sa-targ-gate">${GateMath.toHTML("\\mathbf{CX}")}</div>` : '<div class="sa-wire-ctrl" id="sa-ctrl-dot"></div>'}
-          </div>
-        </div>`;
-    } else {
-      html += `
-        <div class="sa-wire-row">
-          <span class="sa-wire-label">${ket0}</span>
-          <div class="sa-wire-line"><span class="sa-wire-name">${GateMath.toHTML("q_0")}</span><div class="sa-wire-gate">${GateMath.toHTML(this.gateTex(q0Gate))}</div></div>
-        </div>
-        <div class="sa-wire-row">
-          <span class="sa-wire-label">${ket0}</span>
-          <div class="sa-wire-line"><span class="sa-wire-name">${GateMath.toHTML("q_1")}</span><div class="sa-wire-gate">${GateMath.toHTML(this.gateTex(q1Gate))}</div></div>
-        </div>`;
-    }
-    el.innerHTML = html;
 
-    if (is2 && isCNOT) {
-      requestAnimationFrame(() => {
-        const dot = el.querySelector("#sa-ctrl-dot");
-        const gate = el.querySelector("#sa-targ-gate");
-        if (!dot || !gate) {
-          return;
+    let html = '<div class="sa-circuit-preview">';
+
+    for (let q = 0; q < numQubits; q++) {
+      html += `
+        <div class="qubit-row">
+          <div class="qubit-label">${ket0}</div>
+          <div class="qubit-wire">
+            <span class="wire-name">${GateMath.toHTML(`q_{${q}}`)}</span>
+            <div class="gate-slots">`;
+
+      for (let s = 0; s < activeStepCount; s++) {
+        const cell = steps[s]?.[q] || null;
+        const connHtml =
+          q === 0 && analysis.steps[s].kind === "multi"
+            ? '<div class="gate-connector sa-preview-conn"></div>'
+            : "";
+
+        let gateHtml = "";
+        if (cell?.role === "single") {
+          const info = QuantumGates.get(cell.gate);
+          const label = info?.palette?.label ?? StateAnalyzerMath.gateTex(cell.gate);
+          gateHtml = `<div class="placed-gate">${GateMath.toHTML(label)}</div>`;
+        } else if (cell && (cell.role === "control" || cell.role === "target")) {
+          const sym = GateSymbolRenderer.resolveGateSymbol(QuantumGates.get(cell.gate), cell.role);
+          if (sym.kind === "dot") {
+            gateHtml = '<div class="placed-gate multi-gate"><div class="control-dot"></div></div>';
+          } else if (sym.kind === "cross") {
+            gateHtml = '<div class="placed-gate multi-gate"><div class="target-symbol"></div></div>';
+          } else if (sym.kind === "swap") {
+            gateHtml = '<div class="placed-gate multi-gate"><div class="swap-symbol"></div></div>';
+          } else if (sym.kind === "box-label") {
+            gateHtml = `<div class="placed-gate">${GateMath.toHTML(sym.label)}</div>`;
+          }
         }
-        const elRect = el.getBoundingClientRect();
-        const dotRect = dot.getBoundingClientRect();
-        const gateRect = gate.getBoundingClientRect();
-        const dotCenterY = dotRect.top + dotRect.height / 2 - elRect.top;
-        const gateCenterY = gateRect.top + gateRect.height / 2 - elRect.top;
-        const top = Math.min(dotCenterY, gateCenterY);
-        const bottom = Math.max(dotCenterY, gateCenterY);
-        const left = dotRect.left + dotRect.width / 2 - elRect.left;
-        const conn = document.createElement("div");
-        conn.className = "sa-wire-conn";
-        conn.style.cssText = `top:${top}px;left:${left}px;height:${bottom - top}px;`;
-        el.style.position = "relative";
-        el.appendChild(conn);
-      });
+
+        html += `<div class="gate-slot${gateHtml ? " occupied" : " empty"}">${connHtml}${gateHtml}</div>`;
+      }
+
+      html += `
+            </div>
+          </div>
+        </div>`;
     }
+
+    html += "</div>";
+    this.elements.circuit.innerHTML = html;
   }
 
   // Render initial state
@@ -388,23 +495,11 @@ class StateAnalyzer extends UIComponent {
     const el = this.elements.step1;
     let html = '<div class="sa-math-row">';
     if (!is2) {
-      html +=
-        `<div class="sa-math-block sa-full"><span class="sa-math-caption">State of Qubit ${ 
-        GateMath.toHTML("q_0") 
-        } (Ground State)</span><div class="sa-math-content" id="sa-s1a"></div></div>`;
+      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">State of Qubit ${GateMath.toHTML("q_0")} (Ground State)</span><div class="sa-math-content" id="sa-s1a"></div></div>`;
     } else {
-      html +=
-        `<div class="sa-math-block sa-full"><span class="sa-math-caption">State of Qubit ${ 
-        GateMath.toHTML("q_0") 
-        } (Ground State)</span><div class="sa-math-content" id="sa-s1a"></div></div>`;
-      html +=
-        `<div class="sa-math-block sa-full"><span class="sa-math-caption">State of Qubit ${ 
-        GateMath.toHTML("q_1") 
-        } (Ground State)</span><div class="sa-math-content" id="sa-s1a2"></div></div>`;
-      html +=
-        `<div class="sa-math-block sa-full"><span class="sa-math-caption">Tensor Product ${
-        GateMath.toHTML("|0\\rangle_{q_0} \\otimes |0\\rangle_{q_1}")
-        }</span><div class="sa-math-content" id="sa-s1b"></div></div>`;
+      html += `<div class="sa-math-block"><span class="sa-math-caption">State of Qubit ${GateMath.toHTML("q_0")} (Ground State)</span><div class="sa-math-content" id="sa-s1a"></div></div>`;
+      html += `<div class="sa-math-block"><span class="sa-math-caption">State of Qubit ${GateMath.toHTML("q_1")} (Ground State)</span><div class="sa-math-content" id="sa-s1a2"></div></div>`;
+      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">Tensor Product ${GateMath.toHTML("|0\\rangle_{q_0} \\otimes |0\\rangle_{q_1}")}</span><div class="sa-math-content" id="sa-s1b"></div></div>`;
     }
     html += "</div>";
     el.innerHTML = html;
@@ -416,16 +511,8 @@ class StateAnalyzer extends UIComponent {
         true,
       );
     } else {
-      GateMath.renderLatex(
-        "|0\\rangle_{q_0} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}",
-        el.querySelector("#sa-s1a"),
-        true,
-      );
-      GateMath.renderLatex(
-        "|0\\rangle_{q_1} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}",
-        el.querySelector("#sa-s1a2"),
-        true,
-      );
+      GateMath.renderLatex("|0\\rangle_{q_0} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}", el.querySelector("#sa-s1a"), true);
+      GateMath.renderLatex("|0\\rangle_{q_1} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}", el.querySelector("#sa-s1a2"), true);
       GateMath.renderLatex(
         "|\\psi_{in}\\rangle = |0\\rangle_{q_0} \\otimes |0\\rangle_{q_1} = \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix} \\otimes \\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix} = \\begin{bmatrix} 1 \\\\ 0 \\\\ 0 \\\\ 0 \\end{bmatrix}",
         el.querySelector("#sa-s1b"),
@@ -434,93 +521,111 @@ class StateAnalyzer extends UIComponent {
     }
   }
 
-  renderStep2(
-    is2,
-    isCNOT,
-    q0Gate,
-    q1Gate,
-    gateAFlat,
-    gateBFlat,
-    U,
-    initVec,
-    outVec,
-  ) {
+  // Render unitary layers and composed total unitary
+  renderStep2(analysis) {
     const el = this.elements.step2;
-    let html = '<div class="sa-math-row">';
-    const q0Tex = this.gateTex(q0Gate);
-    const q1Tex = this.gateTex(q1Gate);
-    if (!is2) {
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q0Tex)} Gate</span><div class="sa-math-content" id="sa-s2a"></div></div>`;
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML("|\\psi_{out}\\rangle = \\mathbf{U} \\cdot |\\psi_{in}\\rangle")}</span><div class="sa-math-content" id="sa-s2b"></div></div>`;
-    } else if (isCNOT) {
-      const label = q0Gate === "CX01" ? "CNOT (q₀ → q₁)" : "CNOT (q₁ → q₀)";
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${label}</span><div class="sa-math-content" id="sa-s2a"></div></div>`;
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML("|\\psi_{out}\\rangle = \\mathbf{U} \\cdot |\\psi_{in}\\rangle")}</span><div class="sa-math-content" id="sa-s2b"></div></div>`;
-    } else {
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q0Tex)} Gate</span><div class="sa-math-content" id="sa-s2a"></div></div>`;
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q1Tex)} Gate</span><div class="sa-math-content" id="sa-s2a2"></div></div>`;
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q0Tex)} ⊗ ${GateMath.toHTML(q1Tex)} Tensor Product</span><div class="sa-math-content" id="sa-s2t"></div></div>`;
-      html += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML("|\\psi_{out}\\rangle = \\mathbf{U} \\cdot |\\psi_{in}\\rangle")}</span><div class="sa-math-content" id="sa-s2b"></div></div>`;
+    const { activeStepCount, steps, totalU, initVec, outVec, symbolicProductTex } = analysis;
+    const multiStep = activeStepCount > 1;
+
+    let html = "";
+
+    for (const step of steps) {
+      const m = step.stepNumber;
+      const uLabel = multiStep ? `\\mathbf{U}_{${m}}` : "\\mathbf{U}";
+      const inSym = m === 1 ? "|\\psi_{in}\\rangle" : `|\\psi_{${m - 1}}\\rangle`;
+      const outSym = m === activeStepCount ? "|\\psi_{out}\\rangle" : `|\\psi_{${m}}\\rangle`;
+
+      let blocks = "";
+      if (step.kind === "single") {
+        blocks += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(step.symbolTex)} Gate</span><div class="sa-math-content" id="sa-st-${m}-a"></div></div>`;
+      } else if (step.kind === "multi") {
+        blocks += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${step.label}</span><div class="sa-math-content" id="sa-st-${m}-a"></div></div>`;
+      } else {
+        const q0Tex = StateAnalyzerMath.gateTex(step.q0Gate);
+        const q1Tex = StateAnalyzerMath.gateTex(step.q1Gate);
+        blocks += `<div class="sa-math-block"><span class="sa-math-caption">Qubit ${GateMath.toHTML("q_0")}: ${GateMath.toHTML(q0Tex)}</span><div class="sa-math-content" id="sa-st-${m}-a"></div></div>`;
+        blocks += `<div class="sa-math-block"><span class="sa-math-caption">Qubit ${GateMath.toHTML("q_1")}: ${GateMath.toHTML(q1Tex)}</span><div class="sa-math-content" id="sa-st-${m}-a2"></div></div>`;
+        blocks += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(q0Tex)} ⊗ ${GateMath.toHTML(q1Tex)} Tensor Product</span><div class="sa-math-content" id="sa-st-${m}-t"></div></div>`;
+      }
+      blocks += `<div class="sa-math-block sa-full"><span class="sa-math-caption">${GateMath.toHTML(`${outSym} = ${uLabel} \\cdot ${inSym}`)}</span><div class="sa-math-content" id="sa-st-${m}-b"></div></div>`;
+
+      if (multiStep) {
+        html += `
+          <div class="sa-layer-section">
+            <div class="sa-layer-head">Layer ${GateMath.toHTML(`T_{${m}}`)}</div>
+            <div class="sa-math-row">${blocks}</div>
+          </div>
+        `;
+      } else {
+        html += `<div class="sa-math-row">${blocks}</div>`;
+      }
     }
-    html += "</div>";
+
+    if (multiStep) {
+      const uOrderTex = [...steps].reverse().map((st) => `\\mathbf{U}_{${st.stepNumber}}`).join(" ");
+      html += `
+        <div class="sa-layer-section">
+          <div class="sa-layer-head">Total Unitary ${GateMath.toHTML(`\\mathbf{U} = ${uOrderTex}`)}</div>
+          <div class="sa-math-row">
+            <div class="sa-math-block sa-full">
+              <span class="sa-math-caption">Composed Unitary (applied right-to-left)</span>
+              <div class="sa-math-content" id="sa-total-u"></div>
+            </div>
+            <div class="sa-math-block sa-full">
+              <span class="sa-math-caption">${GateMath.toHTML("|\\psi_{out}\\rangle = \\mathbf{U} \\cdot |\\psi_{in}\\rangle")}</span>
+              <div class="sa-math-content" id="sa-total-vec"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     el.innerHTML = html;
 
-    if (!is2) {
-      const M = this.to2D(gateAFlat);
+    // Render KaTeX equations for each layer
+    for (const step of steps) {
+      const m = step.stepNumber;
+      const uLabel = multiStep ? `\\mathbf{U}_{${m}}` : "\\mathbf{U}";
+      const outSym = m === activeStepCount ? "|\\psi_{out}\\rangle" : `|\\psi_{${m}}\\rangle`;
+
+      if (step.kind === "single" || step.kind === "multi") {
+        GateMath.renderLatex(
+          `${uLabel} = ${step.symbolTex} = ${GateMath.matrixToLatex(step.matrix)}`,
+          el.querySelector(`#sa-st-${m}-a`),
+          true,
+        );
+      } else {
+        const q0Tex = StateAnalyzerMath.gateTex(step.q0Gate);
+        const q1Tex = StateAnalyzerMath.gateTex(step.q1Gate);
+        GateMath.renderLatex(`${q0Tex} = ${GateMath.matrixToLatex(StateAnalyzerMath.to2D(step.gateAFlat))}`, el.querySelector(`#sa-st-${m}-a`), true);
+        GateMath.renderLatex(`${q1Tex} = ${GateMath.matrixToLatex(StateAnalyzerMath.to2D(step.gateBFlat))}`, el.querySelector(`#sa-st-${m}-a2`), true);
+        GateMath.renderLatex(`${uLabel} = ${q0Tex} \\otimes ${q1Tex} = ${GateMath.matrixToLatex(step.matrix)}`, el.querySelector(`#sa-st-${m}-t`), true);
+      }
+
       GateMath.renderLatex(
-        `\\mathbf{U} = ${q0Tex} = ${GateMath.matrixToLatex(M)}`,
-        el.querySelector("#sa-s2a"),
-        true,
-      );
-    } else if (isCNOT) {
-      GateMath.renderLatex(
-        `\\mathbf{U} = \\mathbf{CX} = ${GateMath.matrixToLatex(U)}`,
-        el.querySelector("#sa-s2a"),
-        true,
-      );
-    } else {
-      const Ma = this.to2D(gateAFlat);
-      const Mb = this.to2D(gateBFlat);
-      GateMath.renderLatex(
-        `${q0Tex} = ${GateMath.matrixToLatex(Ma)}`,
-        el.querySelector("#sa-s2a"),
-        true,
-      );
-      GateMath.renderLatex(
-        `${q1Tex} = ${GateMath.matrixToLatex(Mb)}`,
-        el.querySelector("#sa-s2a2"),
-        true,
-      );
-      GateMath.renderLatex(
-        `\\mathbf{U} = ${q0Tex} \\otimes ${q1Tex} = ${GateMath.matrixToLatex(U)}`,
-        el.querySelector("#sa-s2t"),
+        `${outSym} = ${GateMath.matrixToLatex(step.matrix)} ${GateMath.vectorToLatex(step.inputVec)} = ${GateMath.vectorToLatex(step.outputVec)}`,
+        el.querySelector(`#sa-st-${m}-b`),
         true,
       );
     }
-    const mulLatex = `|\\psi_{out}\\rangle = ${GateMath.matrixToLatex(U)} ${GateMath.vectorToLatex(initVec)} = ${GateMath.vectorToLatex(outVec)}`;
-    GateMath.renderLatex(mulLatex, el.querySelector("#sa-s2b"), true);
+
+    if (multiStep) {
+      GateMath.renderLatex(
+        `\\mathbf{U} = ${symbolicProductTex} = ${GateMath.matrixToLatex(totalU)}`,
+        el.querySelector("#sa-total-u"),
+        true,
+      );
+      GateMath.renderLatex(
+        `|\\psi_{out}\\rangle = ${GateMath.matrixToLatex(totalU)} ${GateMath.vectorToLatex(initVec)} = ${GateMath.vectorToLatex(outVec)}`,
+        el.querySelector("#sa-total-vec"),
+        true,
+      );
+    }
   }
 
   // Render final state
-  renderStep3(outVec, is2) {
+  renderStep3(analysis) {
     const el = this.elements.step3;
-    let dirac = "";
-    for (let i = 0; i < outVec.length; i++) {
-      const [r, im] = outVec[i];
-      if (Math.abs(r) < 1e-10 && Math.abs(im) < 1e-10) {
-        continue;
-      }
-      let c = GateMath.formatCoef(r, im);
-      const bin = is2 ? i.toString(2).padStart(2, "0") : i.toString();
-      if (dirac.length > 0 && !c.startsWith("-")) {
-        dirac += " + ";
-      }
-      dirac += `${c}|${bin}\\rangle`;
-    }
-    if (!dirac) {
-      dirac = "0";
-    }
-
     el.innerHTML = `
       <div class="sa-math-row">
         <div class="sa-math-block sa-math-block--result sa-full">
@@ -534,103 +639,8 @@ class StateAnalyzer extends UIComponent {
       </div>
     `;
 
-    GateMath.renderLatex(
-      `|\\psi_{out}\\rangle = ${dirac}`,
-      el.querySelector("#sa-s3b"),
-      true,
-    );
-    GateMath.renderLatex(
-      `|\\psi_{out}\\rangle = ${GateMath.vectorToLatex(outVec)}`,
-      el.querySelector("#sa-s3a"),
-      true,
-    );
-  }
-
-  // Math Helpers
-  get CX01() {
-    return [
-      [
-        [1, 0],
-        [0, 0],
-        [0, 0],
-        [0, 0],
-      ],
-      [
-        [0, 0],
-        [1, 0],
-        [0, 0],
-        [0, 0],
-      ],
-      [
-        [0, 0],
-        [0, 0],
-        [0, 0],
-        [1, 0],
-      ],
-      [
-        [0, 0],
-        [0, 0],
-        [1, 0],
-        [0, 0],
-      ],
-    ];
-  }
-  get CX10() {
-    return [
-      [
-        [1, 0],
-        [0, 0],
-        [0, 0],
-        [0, 0],
-      ],
-      [
-        [0, 0],
-        [0, 0],
-        [0, 0],
-        [1, 0],
-      ],
-      [
-        [0, 0],
-        [0, 0],
-        [1, 0],
-        [0, 0],
-      ],
-      [
-        [0, 0],
-        [1, 0],
-        [0, 0],
-        [0, 0],
-      ],
-    ];
-  }
-
-  // Get gate matrix
-  getMat(id) {
-    if (id === "I") {
-      return [
-        [1, 0],
-        [0, 0],
-        [0, 0],
-        [1, 0],
-      ];
-    }
-    const g = QuantumGates.GATES[id];
-    return g
-      ? g.matrix
-      : [
-          [1, 0],
-          [0, 0],
-          [0, 0],
-          [1, 0],
-        ];
-  }
-
-  // Convert flat array to 2D matrix
-  to2D(flat) {
-    return [
-      [flat[0], flat[1]],
-      [flat[2], flat[3]],
-    ];
+    GateMath.renderLatex(`|\\psi_{out}\\rangle = ${analysis.diracTex}`, el.querySelector("#sa-s3b"), true);
+    GateMath.renderLatex(`|\\psi_{out}\\rangle = ${GateMath.vectorToLatex(analysis.outVec)}`, el.querySelector("#sa-s3a"), true);
   }
 }
 
