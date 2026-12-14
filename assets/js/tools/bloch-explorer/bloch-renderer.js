@@ -14,8 +14,8 @@ export const BlochSphere = (() => {
   // Canvas and context
   let canvas, ctx;
   let _cleanupListeners = null;
-  let rotX = -0.4; // camera rotation
-  let rotY = 0.6;
+  let rotX = -0.4; // camera pitch
+  let rotY = -2.15; // textbook orientation (+X front-left, +Y front-right, +Z up)
   let isDragging = false;
   let lastMouse = { x: 0, y: 0 };
 
@@ -34,7 +34,7 @@ export const BlochSphere = (() => {
 
   // Compute Bloch coordinates from state vector
   function _computeCoords() {
-    // rho = |psi><psi|, bloch: x=2Re(alpha*conj(beta)), y=2Im(alpha*conj(beta)), z=|alpha|^2 - |beta|^2
+    // rho = |psi><psi|, bloch: x=2Re(conj(alpha)*beta), y=2Im(conj(alpha)*beta), z=|alpha|^2 - |beta|^2
     const ar = stateRe[0],
       ai = stateIm[0];
     const br = stateRe[1],
