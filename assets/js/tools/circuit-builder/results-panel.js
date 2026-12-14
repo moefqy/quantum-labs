@@ -191,9 +191,10 @@ export const ResultsPanel = (() => {
 
     for (let s of displayStates) {
       const { real, imag, basis, index } = s;
+      const isNonZero = real * real + imag * imag > 1e-6;
 
       const row = document.createElement("div");
-      row.className = "sv-row";
+      row.className = isNonZero ? "sv-row sv-nonzero" : "sv-row";
       row.style.animationDelay = `${index * 30}ms`;
 
       const indexEl = document.createElement("span");
@@ -261,9 +262,10 @@ export const ResultsPanel = (() => {
 
     for (let p of displayProbs) {
       const { prob, basis, index } = p;
+      const isNonZero = prob > 1e-6;
 
       const row = document.createElement("div");
-      row.className = "sv-row";
+      row.className = isNonZero ? "sv-row sv-nonzero" : "sv-row";
       row.style.animationDelay = `${index * 30}ms`;
 
       const indexEl = document.createElement("span");

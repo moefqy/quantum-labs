@@ -793,6 +793,13 @@
   text-align: right;
 }
 
+/* Non-zero probability / amplitude highlight */
+.sv-row.sv-nonzero .sv-amplitude,
+.sv-row.sv-nonzero .sv-prob {
+  font-weight: 700;
+  color: var(--bone);
+}
+
 /* Sv Bar Container */
 .sv-bar-container {
   flex: 1;
