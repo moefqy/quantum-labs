@@ -66,18 +66,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
   color: var(--ember);
-  background: var(--ember-15);
-  border-radius: var(--radius-sm);
 }
 .modal-title .modal-icon svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.8;
 }
 
 /* Modal Close */
