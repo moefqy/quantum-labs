@@ -34,15 +34,15 @@ export const HomePage = (() => {
           </div>
           <div class="hero-stats">
             <div class="hero-stat">
-              <span class="hero-stat-value">8</span>
-              <span class="hero-stat-label">Qubits</span>
+              <span class="hero-stat-value">6</span>
+              <span class="hero-stat-label">Modules</span>
             </div>
             <div class="hero-stat">
-              <span class="hero-stat-value">8</span>
-              <span class="hero-stat-label">C-Bits</span>
+              <span class="hero-stat-value">40+</span>
+              <span class="hero-stat-label">Examples</span>
             </div>
             <div class="hero-stat">
-              <span class="hero-stat-value">20+</span>
+              <span class="hero-stat-value">25+</span>
               <span class="hero-stat-label">Gate Operations</span>
             </div>
             <div class="hero-stat">
@@ -119,11 +119,17 @@ export const HomePage = (() => {
       { col: 3.5, w1: 0, w2: 1 },
     ];
 
+    // Center circuit layout inside the preview canvas
+    const wireGap = 44;
+    const colStep = Math.min(60, Math.max(36, (w - 96) / 6));
+    const colX = (col) => w / 2 + (col - 3.5) * colStep;
+    const wireY = (wire) => h / 2 + (wire - 1) * wireGap;
+
     // Get gate positions
     const gatePositions = gates.map((g) => ({
       label: g.label,
-      x: 40 + g.col * 60,
-      y: h * 0.3 + g.wire * 40,
+      x: colX(g.col),
+      y: wireY(g.wire),
       alpha: 0.6,
       isDot: g.isDot,
       isTarget: g.isTarget,
@@ -176,10 +182,10 @@ export const HomePage = (() => {
       ctx.strokeStyle = hexToRgba(hexWireLight, 0.5);
       ctx.lineWidth = 1;
       for (let wire = 0; wire < 3; wire++) {
-        const y = h * 0.3 + wire * 40;
+        const y = wireY(wire);
         ctx.beginPath();
-        ctx.moveTo(20, y);
-        ctx.lineTo(w - 20, y);
+        ctx.moveTo(24, y);
+        ctx.lineTo(w - 24, y);
         ctx.stroke();
       }
 
@@ -221,9 +227,9 @@ export const HomePage = (() => {
       ctx.strokeStyle = hexToRgba(hexEmber, 0.3);
       ctx.lineWidth = 1;
       for (const conn of connections) {
-        const x = 40 + conn.col * 60;
-        const y1 = h * 0.3 + conn.w1 * 40;
-        const y2 = h * 0.3 + conn.w2 * 40;
+        const x = colX(conn.col);
+        const y1 = wireY(conn.w1);
+        const y2 = wireY(conn.w2);
         ctx.beginPath();
         ctx.moveTo(x, y1);
         ctx.lineTo(x, y2);
