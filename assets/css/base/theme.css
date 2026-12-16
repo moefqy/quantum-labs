@@ -191,11 +191,6 @@
   color: var(--ash);
 }
 
-/* Bloch info */
-[data-theme="light"] .bloch-info {
-  background: var(--graphite);
-}
-
 /* Theme Toggle Button */
 .theme-toggle {
   position: relative;

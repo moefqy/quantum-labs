@@ -255,6 +255,7 @@ class CircuitBuilder extends UIComponent {
             <button class="results-tab active" id="tab-probabilities" data-tab="probabilities">Probabilities</button>
             <button class="results-tab hidden" id="tab-counts" data-tab="counts">Counts</button>
             <button class="results-tab" id="tab-state-vector" data-tab="state-vector">State Vector</button>
+            <button class="results-tab" id="tab-bloch" data-tab="bloch">Bloch</button>
           </div>
           <div class="results-filter-container hidden" id="results-filter-container">
             <!-- Rendered by results-panel.js -->
@@ -281,6 +282,14 @@ class CircuitBuilder extends UIComponent {
                 <div class="empty-state">
                   ${Icons.play}
                   <p>Run the circuit to see the state vector</p>
+                </div>
+              </div>
+            </div>
+            <div class="tab-pane" id="pane-bloch">
+              <div class="bloch-results" id="bloch-display">
+                <div class="empty-state">
+                  ${Icons.play}
+                  <p>Run the circuit to see Bloch spheres</p>
                 </div>
               </div>
             </div>

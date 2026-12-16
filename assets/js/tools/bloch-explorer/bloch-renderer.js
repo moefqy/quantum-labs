@@ -456,7 +456,7 @@ export const BlochSphere = (() => {
   }
 
   // Draw sphere wireframe
-  function drawSphereWireframe(cx, cy, radius) {
+  function drawSphereWireframe(cx, cy, radius, compact = false) {
     const isDark =
       document.documentElement.getAttribute("data-theme") !== "light";
     ctx.strokeStyle = isDark
@@ -464,8 +464,11 @@ export const BlochSphere = (() => {
       : "rgba(180, 180, 180, 0.5)";
     ctx.lineWidth = 0.5;
 
-    for (let i = 0; i < 12; i++) {
-      const angle = (i / 12) * Math.PI * 2;
+    const meridians = compact ? 6 : 12;
+    const parallels = compact ? 4 : 6;
+
+    for (let i = 0; i < meridians; i++) {
+      const angle = (i / meridians) * Math.PI * 2;
       ctx.beginPath();
       for (let j = 0; j <= 32; j++) {
         const phi = (j / 32) * Math.PI;
@@ -482,8 +485,8 @@ export const BlochSphere = (() => {
       ctx.stroke();
     }
 
-    for (let i = 1; i < 6; i++) {
-      const phi = (i / 6) * Math.PI;
+    for (let i = 1; i < parallels; i++) {
+      const phi = (i / parallels) * Math.PI;
       ctx.beginPath();
       for (let j = 0; j <= 64; j++) {
         const angle = (j / 64) * Math.PI * 2;
@@ -501,12 +504,12 @@ export const BlochSphere = (() => {
     }
   }
 
-  // Draw axes 
-  function drawAxes(cx, cy, radius) {
+  // Draw axes
+  function drawAxes(cx, cy, radius, compact = false) {
     const isDark =
       document.documentElement.getAttribute("data-theme") !== "light";
     const labelColor = isDark ? "#F5F0EB" : "#1A1A1A";
-    const axisLen = 1.22;
+    const axisLen = compact ? 1.18 : 1.22;
     const axes = [
       { dir: [axisLen, 0, 0], label: "X", color: "#2ECC71" },
       { dir: [0, axisLen, 0], label: "Z", color: isDark ? "#F5F0EB" : "#555" },
@@ -532,7 +535,7 @@ export const BlochSphere = (() => {
 
       ctx.globalAlpha = 0.85;
       ctx.setLineDash([]);
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = compact ? 1.2 : 1.5;
       ctx.beginPath();
       ctx.moveTo(a.start.x, a.start.y);
       ctx.lineTo(a.end.x, a.end.y);
@@ -540,29 +543,36 @@ export const BlochSphere = (() => {
 
       ctx.fillStyle = a.color;
       ctx.globalAlpha = 1;
-      ctx.font = "bold 12px JetBrains Mono, monospace";
+      ctx.font = compact
+        ? "bold 9px JetBrains Mono, monospace"
+        : "bold 12px JetBrains Mono, monospace";
       ctx.textAlign = "center";
-      ctx.fillText(a.label, a.end.x, a.end.y - 8);
+      ctx.fillText(a.label, a.end.x, a.end.y - (compact ? 4 : 8));
     }
 
-    const top = project(0, 1.4, 0, cx, cy, radius);
-    const bottom = project(0, -1.4, 0, cx, cy, radius);
-    ctx.fillStyle = labelColor;
-    ctx.globalAlpha = 0.8;
-    ctx.font = "11px JetBrains Mono, monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("|0⟩", top.x, top.y);
-    ctx.fillText("|1⟩", bottom.x, bottom.y);
+    if (!compact) {
+      const zAxis = projected[1];
+      const zdx = zAxis.end.x - zAxis.start.x;
+      const zdy = zAxis.end.y - zAxis.start.y;
+      const zLen = Math.hypot(zdx, zdy);
+      if (zLen > 4) {
+        const ux = zdx / zLen;
+        const uy = zdy / zLen;
+        ctx.fillStyle = labelColor;
+        ctx.globalAlpha = 0.8;
+        ctx.font = "11px JetBrains Mono, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("|0⟩", zAxis.end.x + ux * 24, zAxis.end.y + uy * 24);
+        ctx.fillText("|1⟩", zAxis.negEnd.x - ux * 16, zAxis.negEnd.y - uy * 16);
+      }
+    }
     ctx.globalAlpha = 1;
   }
 
   // Draw state vector and rotation trail arc
-  function drawStateVector(cx, cy, radius) {
-    const { purity } = currentCoords;
-    if (purity < 0.01) {
-      return;
-    }
+  function drawStateVector(cx, cy, radius, compact = false) {
     const { x, y, z } = animVec || currentCoords;
+    const len = Math.sqrt(x * x + y * y + z * z);
 
     const origin = project(0, 0, 0, cx, cy, radius);
     const tip = project(x, z, y, cx, cy, radius);
@@ -577,6 +587,40 @@ export const BlochSphere = (() => {
       const b = parseInt(hex.slice(5, 7), 16);
       return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     };
+
+    // Maximally mixed / entangled state sits at the origin (0, 0, 0)
+    if (len < 0.02) {
+      const ringR = compact ? 7 : 11;
+      ctx.fillStyle = hexToRgba(hexMolten, 0.2);
+      ctx.beginPath();
+      ctx.arc(origin.x, origin.y, ringR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = hexToRgba(hexMolten, 0.75);
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.arc(origin.x, origin.y, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = hexMolten;
+      ctx.beginPath();
+      ctx.arc(origin.x, origin.y, compact ? 3.5 : 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+
+    // Inner radius guide when partially entangled (0 < ||r|| < 1)
+    if (len < 0.99) {
+      ctx.strokeStyle = hexToRgba(hexMolten, 0.3);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * len, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // Rotation trail arc and previous-state marker
     if (trailPoints.length > 1) {
@@ -605,7 +649,7 @@ export const BlochSphere = (() => {
 
     // Vector line
     ctx.strokeStyle = hexMolten;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = compact ? 2 : 2.5;
     ctx.beginPath();
     ctx.moveTo(origin.x, origin.y);
     ctx.lineTo(tip.x, tip.y);
@@ -614,7 +658,7 @@ export const BlochSphere = (() => {
     // Tip dot
     ctx.fillStyle = hexMolten;
     ctx.beginPath();
-    ctx.arc(tip.x, tip.y, 5, 0, Math.PI * 2);
+    ctx.arc(tip.x, tip.y, compact ? 3.5 : 5, 0, Math.PI * 2);
     ctx.fill();
 
     // Projection on equatorial plane (dashed)
@@ -780,9 +824,60 @@ export const BlochSphere = (() => {
     _updateExplorerInfo();
   }
 
+  // Render a single Bloch vector onto an arbitrary canvas without mutating explorer state
+  function renderToCanvas(targetCanvas, coords, opts = {}) {
+    if (!targetCanvas || !coords) {
+      return;
+    }
+    const size = opts.size || 200;
+    const dpr = window.devicePixelRatio || 1;
+    if (targetCanvas.width !== size * dpr || targetCanvas.height !== size * dpr) {
+      targetCanvas.width = size * dpr;
+      targetCanvas.height = size * dpr;
+      targetCanvas.style.width = `${size}px`;
+      targetCanvas.style.height = `${size}px`;
+    }
+
+    const targetCtx = targetCanvas.getContext("2d");
+    targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    targetCtx.clearRect(0, 0, size, size);
+
+    const prevCtx = ctx;
+    const prevRotX = rotX;
+    const prevRotY = rotY;
+    const prevCoords = currentCoords;
+    const prevAnimVec = animVec;
+    const prevTrail = trailPoints;
+
+    try {
+      ctx = targetCtx;
+      rotX = opts.rotX !== undefined ? opts.rotX : -0.4;
+      rotY = opts.rotY !== undefined ? opts.rotY : -2.15;
+      currentCoords = coords;
+      animVec = null;
+      trailPoints = [];
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size * (opts.compact ? 0.36 : 0.29);
+
+      drawSphereWireframe(cx, cy, radius, opts.compact);
+      drawAxes(cx, cy, radius, opts.compact);
+      drawStateVector(cx, cy, radius, opts.compact);
+    } finally {
+      ctx = prevCtx;
+      rotX = prevRotX;
+      rotY = prevRotY;
+      currentCoords = prevCoords;
+      animVec = prevAnimVec;
+      trailPoints = prevTrail;
+    }
+  }
+
   return {
     init,
     render,
+    renderToCanvas,
     clear,
     draw,
     setFromAngles,

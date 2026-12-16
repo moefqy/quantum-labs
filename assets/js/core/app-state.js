@@ -73,15 +73,18 @@ export const AppState = (() => {
     const tabCounts = document.getElementById("tab-counts");
     const tabProb = document.getElementById("tab-probabilities");
     const tabState = document.getElementById("tab-state-vector");
+    const tabBloch = document.getElementById("tab-bloch");
     if (tabCounts && tabProb && tabState) {
       if (mode === "shots") {
         tabCounts.classList.remove("hidden");
         tabProb.classList.add("hidden");
         tabState.classList.add("hidden");
+        tabBloch?.classList.add("hidden");
       } else {
         tabCounts.classList.add("hidden");
         tabProb.classList.remove("hidden");
         tabState.classList.remove("hidden");
+        tabBloch?.classList.remove("hidden");
       }
     }
 
