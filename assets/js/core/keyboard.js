@@ -35,6 +35,10 @@ export function bindKeyboard(runSimulation) {
         document.getElementById("mini-circuit-cancel")?.click();
         return;
       }
+      if (document.getElementById("entanglement-modal")?.classList.contains("open")) {
+        document.getElementById("entanglement-modal-close")?.click();
+        return;
+      }
 
       // Close open menus, pending multi-qubit placement, or gate selection before closing modal
       let dismissedTransient = false;
