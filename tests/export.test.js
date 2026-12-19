@@ -5,7 +5,7 @@
 import { createTestSuite, expect } from "./helpers.js";
 import { exportQiskit, formatPythonAngle } from "../assets/js/core/exporters/qiskit-exporter.js";
 import { exportCirq } from "../assets/js/core/exporters/cirq-exporter.js";
-import { exportOpenQasm } from "../assets/js/core/exporters/openqasm-exporter.js";
+import { exportOpenQasm, formatQasmAngle } from "../assets/js/core/exporters/openqasm-exporter.js";
 import { exportLatex } from "../assets/js/core/exporters/latex-exporter.js";
 
 
@@ -105,6 +105,27 @@ export function runExportTests() {
     if (Math.abs(val - Math.PI / 2) > 0.0001) {
       throw new Error(`Expected ~${Math.PI / 2}, got ${result}`);
     }
+  });
+
+  test("2*pi*3 → 6 * np.pi (not Python power 2**3)", () => {
+    expect(formatPythonAngle("2*pi*3")).toBe("6 * np.pi");
+  });
+
+  test("+pi/2, +90°, /4, pi/2/2, pi/0 edge cases", () => {
+    expect(formatPythonAngle("+pi")).toBe("np.pi");
+    expect(formatPythonAngle("+pi/2")).toBe("np.pi / 2");
+    expect(formatPythonAngle("pi/2/2")).toBe("np.pi / 4");
+    expect(formatPythonAngle("/4")).toBe("0.25");
+    expect(formatPythonAngle("pi/0")).toBe("0");
+    expect(parseFloat(formatPythonAngle("+90°"))).toBeCloseTo(Math.PI / 2);
+  });
+
+  test("formatQasmAngle avoids OpenQASM 3.0 integer division", () => {
+    expect(formatQasmAngle("3π/4")).toBe("3 * pi / 4");
+    expect(formatQasmAngle("-2*pi/3")).toBe("-2 * pi / 3");
+    expect(formatQasmAngle("/4")).toBe("0.25");
+    expect(formatQasmAngle("2*pi*3")).toBe("6 * pi");
+    expect(formatQasmAngle("pi/0")).toBe("0");
   });
 
   // Qiskit single-qubit gates
@@ -518,7 +539,7 @@ export function runExportTests() {
     const code = exportOpenQasm(data);
     expect(code.includes("bit[2] c;")).toBe(true);
     expect(code.includes("c[0] = measure q[0];")).toBe(true);
-    expect(code.includes("if (c[0] == 1) { x q[1]; }")).toBe(true);
+    expect(code.includes("if (c[0]) { x q[1]; }")).toBe(true);
   });
 
   test("OpenQASM 3.0 U and U_mat decomposition", () => {
@@ -534,6 +555,28 @@ export function runExportTests() {
     const code = exportOpenQasm(data);
     expect(code.includes("U(pi / 2, 0, pi) q[0];")).toBe(true);
     expect(code.includes("U(3.141593, 0, 3.141593) q[0]; // Flip")).toBe(true);
+  });
+
+  test("Pipe-delimited U_mat exports exact unitary across Qiskit, Cirq, OpenQASM 3.0, and LaTeX", () => {
+    const pipeParam = "H_pipe|1|1|1|-1|polar";
+    const data = makeCircuit(1, 0, [{ 0: { gate: "U_mat", param: pipeParam } }]);
+    const qk = exportQiskit(data);
+    const cq = exportCirq(data);
+    const qa = exportOpenQasm(data);
+    const lx = exportLatex(data);
+    expect(qk.includes("np.eye(2)")).toBe(false);
+    expect(qk.includes('label="H_pipe"')).toBe(true);
+    expect(cq.includes("np.eye(2)")).toBe(false);
+    expect(qa.includes("id q[0];")).toBe(false);
+    expect(qa.includes("// H_pipe")).toBe(true);
+    expect(lx.includes("\\gate{H_pipe}")).toBe(true);
+  });
+
+  test("OpenQASM 3.0 rational pi rotation uses float-safe multiplication order", () => {
+    const data = makeCircuit(1, 0, [{ 0: { gate: "Ry", param: "3π/4" } }]);
+    const code = exportOpenQasm(data);
+    expect(code.includes("ry(3 * pi / 4) q[0];")).toBe(true);
+    expect(code.includes("(3 / 4)")).toBe(false);
   });
 
   return suite.report();

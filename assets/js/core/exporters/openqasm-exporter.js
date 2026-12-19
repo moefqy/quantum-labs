@@ -3,7 +3,7 @@
 
 import { QuantumGates } from "../quantum-gates.js";
 import { QuantumMath } from "../quantum-math.js";
-import { formatPythonAngle } from "./qiskit-exporter.js";
+import { formatAngleExpr } from "./qiskit-exporter.js";
 
 // Standard OpenQASM 3.0 gate names from stdgates.inc
 const QASM_GATES = {
@@ -30,7 +30,7 @@ const QASM_GATES = {
 
 // Format an angle parameter into a valid OpenQASM 3.0 expression
 export function formatQasmAngle(param) {
-  return formatPythonAngle(param).replace(/np\.pi/g, "pi");
+  return formatAngleExpr(param, "pi", false);
 }
 
 // Format a numeric radian angle cleanly for OpenQASM 3.0
@@ -80,24 +80,37 @@ function formatUOpenQasm(qubit, param) {
   return `U(${theta}, ${phi}, ${lam}) q[${qubit}];`;
 }
 
+// Extract optional display label from JSON, object, or pipe-delimited U_mat params
+function extractUMatName(param) {
+  if (!param) return "";
+  if (typeof param === "object") return param.name || "";
+  const raw = String(param).trim();
+  if (raw.startsWith("{")) {
+    try {
+      return JSON.parse(raw).name || "";
+    } catch {
+      return "";
+    }
+  }
+  if (raw.includes("|")) {
+    return raw.split("|")[0].trim();
+  }
+  return "";
+}
+
 // Format a custom 2x2 unitary matrix via Euler U(theta, phi, lambda) decomposition
 function formatUMatOpenQasm(qubit, param) {
-  try {
-    const raw = paramToStr(param);
-    const p = raw.startsWith("{") ? JSON.parse(raw) : {};
-    if (Array.isArray(p.matrix) && p.matrix.length === 4) {
-      const { theta, phi, lambda, alpha } = QuantumMath.decomposeUnitary2x2(p.matrix);
-      const comment = p.name ? ` // ${p.name}` : "";
-      const out = [`U(${formatRad(theta)}, ${formatRad(phi)}, ${formatRad(lambda)}) q[${qubit}];${comment}`];
-      if (Math.abs(alpha) > 1e-6) {
-        out.push(`gphase(${formatRad(alpha)});`);
-      }
-      return out;
-    }
-  } catch {
-    // Fall back to identity
+  const raw = paramToStr(param).trim();
+  if (!raw) return [`id q[${qubit}];`];
+  const mat = QuantumGates.U_mat(param).matrix;
+  const { theta, phi, lambda, alpha } = QuantumMath.decomposeUnitary2x2(mat);
+  const name = extractUMatName(param);
+  const comment = name ? ` // ${name}` : "";
+  const out = [`U(${formatRad(theta)}, ${formatRad(phi)}, ${formatRad(lambda)}) q[${qubit}];${comment}`];
+  if (Math.abs(alpha) > 1e-6) {
+    out.push(`gphase(${formatRad(alpha)});`);
   }
-  return [`id q[${qubit}];`];
+  return out;
 }
 
 // Generate valid OpenQASM 3.0 code from circuit data
@@ -138,21 +151,22 @@ export function exportOpenQasm(circuitData) {
 
     // Measurement gate
     if (gate === "M") {
-      const qBit = op.qubits[0];
-      const cBit = op.qubits.length > 1 ? op.qubits[1] : qBit + numQubits;
+      const qBit = op.qubits.find((q) => q < numQubits);
+      const explicitCBit = op.qubits.find((q) => q >= numQubits);
+      const cBit = explicitCBit != null ? explicitCBit : qBit != null ? qBit + numQubits : null;
       if (qBit != null && cBit != null) {
         lines.push(`c[${cBit - numQubits}] = measure q[${qBit}];`);
       }
       continue;
     }
 
-    // Classically-controlled gates
+    // Classically-controlled gates (bit element condition per OpenQASM 3.0 spec)
     if (gate === "c-X" || gate === "c-Z") {
       const qBit = op.qubits.find((q) => q < numQubits);
       const cBit = op.qubits.find((q) => q >= numQubits);
       const baseGate = gate === "c-X" ? "x" : "z";
       if (qBit != null && cBit != null) {
-        lines.push(`if (c[${cBit - numQubits}] == 1) { ${baseGate} q[${qBit}]; }`);
+        lines.push(`if (c[${cBit - numQubits}]) { ${baseGate} q[${qBit}]; }`);
       }
       continue;
     }

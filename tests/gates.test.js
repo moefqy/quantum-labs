@@ -214,6 +214,15 @@ export function runGatesTests() {
     assertAmp(s, 1, invSqrt2, 0);
   });
 
+  test("U_mat pipe-delimited non-unitary enforces polar/qr unitarization", () => {
+    const sPolar = applyGate(ket0(1), "U_mat", "UnnormH|1|1|1|-1|polar");
+    assertAmp(sPolar, 0, SQRT2_INV, 0);
+    assertAmp(sPolar, 1, SQRT2_INV, 0);
+    const sQr = applyGate(ket0(1), "U_mat", "UnnormH|1|1|1|-1|qr");
+    assertAmp(sQr, 0, SQRT2_INV, 0);
+    assertAmp(sQr, 1, SQRT2_INV, 0);
+  });
+
   console.log("\n§ Multi-Qubit Gate Truth Tables");
 
   function basis2Q(index) {

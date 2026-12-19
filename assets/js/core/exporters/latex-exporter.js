@@ -18,7 +18,7 @@ function extractCustomLabel(gate, param) {
       if (param.startsWith("{")) {
         const p = JSON.parse(param);
         if (p.name) return p.name;
-      } else if (gate === "U" && param.includes("|")) {
+      } else if ((gate === "U" || gate === "U_mat") && param.includes("|")) {
         const name = param.split("|")[0];
         if (name) return name;
       }
@@ -126,8 +126,8 @@ export function exportLatex(circuitData) {
           parts.push(nextQ != null ? `\\qswap \\qwx[${nextQ - w}]` : "\\qswap");
         }
       } else if (gate === "M") {
-        const qBit = linked[0];
-        const cBit = linked[1];
+        const qBit = linked.find((x) => x < numQubits);
+        const cBit = linked.find((x) => x >= numQubits);
         if (w === qBit) {
           parts.push(cBit != null && cBit < totalWires ? `\\meter \\cwx[${cBit - w}]` : "\\meter");
         } else {

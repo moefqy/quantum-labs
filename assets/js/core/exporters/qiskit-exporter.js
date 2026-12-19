@@ -3,24 +3,42 @@
 
 import { QuantumGates } from "../quantum-gates.js";
 
-// Format an angle parameter into a valid Python expression using np.pi.
-// Fixes the critical bug where naive string replacement produces
-// invalid Python like "2np.pi" or "3np.pi/4".
-export function formatPythonAngle(param) {
+// Format a numeric angle cleanly without trailing zeros or -0
+function formatNumericAngle(val) {
+  if (!Number.isFinite(val) || Math.abs(val) < 1e-12) return "0";
+  return Number(val.toPrecision(12)).toString();
+}
+
+// Format a positive scalar coefficient cleanly
+function formatCoeff(val) {
+  return Number.isInteger(val) ? String(val) : Number(val.toPrecision(12)).toString();
+}
+
+// Format an angle parameter into a valid Python (piSym="np.pi") or OpenQASM 3.0 (piSym="pi") expression.
+// Mirrors QuantumGates.parseAngle tokenization so exporters never emit syntax errors,
+// power operators ("2**3"), division by zero, or OpenQASM 3.0 integer division ("(3 / 4) * pi" == 0).
+export function formatAngleExpr(param, piSym = "np.pi", allowParenRatio = true) {
   if (param == null || param === "") return "0";
   let s = String(param).trim();
   if (s === "") return "0";
 
-  // Raw numeric value — pass through
-  if (/^-?\d+(\.\d+)?$/.test(s)) return s;
+  // Strip leading unary plus early so "+90°", "+1.5", and "+pi/2" parse cleanly
+  if (s.startsWith("+")) {
+    s = s.substring(1).trim();
+    if (s === "") return "0";
+  }
 
-  // Degree notation (e.g. "180°", "90deg")
+  // Raw numeric value — pass through
+  if (/^-?\d+(\.\d+)?$/.test(s)) {
+    return Number(s) === 0 ? "0" : s;
+  }
+
+  // Degree notation (e.g. "180°", "90deg", "-90°")
   const degMatch = s.match(/^(-?\d+(?:\.\d+)?)\s*(?:°|deg)$/i);
   if (degMatch) {
     const deg = parseFloat(degMatch[1]);
-    // Convert to radians as a float
     const rad = (deg * Math.PI) / 180;
-    return rad.toFixed(10).replace(/\.?0+$/, "");
+    return Math.abs(rad) < 1e-12 ? "0" : rad.toFixed(10).replace(/\.?0+$/, "");
   }
 
   // Extract sign
@@ -28,57 +46,85 @@ export function formatPythonAngle(param) {
   if (s.startsWith("-")) {
     sign = "-";
     s = s.substring(1).trim();
+  } else if (s.startsWith("+")) {
+    s = s.substring(1).trim();
   }
 
-  // Check for pi/π
-  const hasPi = /pi|π/i.test(s);
-  if (!hasPi) {
-    // No pi, return as-is with sign
-    return sign + s;
+  // Mirror QuantumGates.parseAngle normalization
+  let norm = s.toLowerCase().replace(/\s+/g, "");
+  if (norm.startsWith("/")) {
+    norm = `1${norm}`;
+  }
+  const expr = norm
+    .replace(/π/g, "pi")
+    .replace(/(\d)(pi)/g, "$1*$2")
+    .replace(/(pi)(\d)/g, "$1*$2")
+    .replace(/\*+$/, "");
+
+  if (!expr) return "0";
+
+  const tokens = expr.match(/pi|[0-9]*\.?[0-9]+|[*/]/g);
+  if (!tokens || tokens.join("") !== expr) {
+    return formatNumericAngle(QuantumGates.parseAngle(param));
   }
 
-  // Handle X/pi form (pi in denominator, e.g. "1/pi", "2/π")
-  const divPiMatch = s.match(/^(.+?)\/\s*(?:pi|π)$/i);
-  if (divPiMatch) {
-    const num = divPiMatch[1].replace(/\*+$/, "").trim() || "1";
-    return sign + `${num} / np.pi`;
+  // Track exact symbolic form: (num / den) * pi^piPower
+  let num = 1;
+  let den = 1;
+  let piPower = 0;
+  let op = "*";
+  let seenOperand = false;
+
+  for (const tok of tokens) {
+    if (tok === "*" || tok === "/") {
+      op = tok;
+      continue;
+    }
+    seenOperand = true;
+    if (tok === "pi") {
+      piPower += op === "/" ? -1 : 1;
+    } else {
+      const val = parseFloat(tok);
+      if (!Number.isFinite(val)) return "0";
+      if (op === "/") {
+        if (val === 0) return "0"; // Guard divide-by-zero (matches parseAngle)
+        den *= val;
+      } else {
+        num *= val;
+      }
+    }
   }
 
-  // Strip pi/π
-  let cleaned = s.replace(/pi|π/gi, "").trim();
+  if (!seenOperand || num === 0) return "0";
 
-  // Handle forms: "π" → "np.pi", "2π" → "2 * np.pi"
-  // Handle forms: "π/2" → "np.pi / 2", "3π/4" → "(3 / 4) * np.pi"
-
-  if (cleaned === "" || cleaned === "*") {
-    // Bare π
-    return sign + "np.pi";
+  // Non-pi expressions (e.g. "/4", "3/4"): emit exact float to avoid OpenQASM integer division
+  if (piPower === 0) {
+    const value = (sign === "-" ? -1 : 1) * (num / den);
+    return formatNumericAngle(value);
   }
 
-  if (cleaned.startsWith("/")) {
-    // π/N form (e.g. "π/2", "π/4")
-    const denom = cleaned.substring(1).replace(/^\*+|\*+$/g, "").trim();
-    return sign + "np.pi / " + (denom || "1");
+  if (piPower === 1) {
+    if (num === 1 && den === 1) return `${sign}${piSym}`;
+    if (num === 1) return `${sign}${piSym} / ${formatCoeff(den)}`;
+    if (den === 1) return `${sign}${formatCoeff(num)} * ${piSym}`;
+    if (allowParenRatio) {
+      return `${sign}(${formatCoeff(num)} / ${formatCoeff(den)}) * ${piSym}`;
+    }
+    // OpenQASM 3.0 promotes num * pi to float before dividing by den
+    return `${sign}${formatCoeff(num)} * ${piSym} / ${formatCoeff(den)}`;
   }
 
-  if (cleaned.startsWith("*")) {
-    cleaned = cleaned.substring(1).trim();
+  if (piPower === -1) {
+    if (den === 1) return `${sign}${formatCoeff(num)} / ${piSym}`;
+    return `${sign}${formatCoeff(num)} / (${formatCoeff(den)} * ${piSym})`;
   }
 
-  if (cleaned.includes("/")) {
-    // Nπ/M or N/M*π form (e.g. "3π/4", "3/4*pi")
-    const parts = cleaned.split("/");
-    const num = parts[0].replace(/^\*+|\*+$/g, "").trim() || "1";
-    const den = parts[1].replace(/^\*+|\*+$/g, "").trim() || "1";
-    return sign + `(${num} / ${den}) * np.pi`;
-  }
+  return formatNumericAngle(QuantumGates.parseAngle(param));
+}
 
-  // Nπ form (e.g. "2π", "pi*2")
-  const coeff = cleaned.replace(/^\*+|\*+$/g, "").trim();
-  if (coeff === "" || coeff === "1") {
-    return sign + "np.pi";
-  }
-  return sign + coeff + " * np.pi";
+// Format an angle parameter into a valid Python expression using np.pi.
+export function formatPythonAngle(param) {
+  return formatAngleExpr(param, "np.pi", true);
 }
 
 // Safely convert a param value to a display string
@@ -132,11 +178,10 @@ export function exportQiskit(circuitData) {
 
     // Measurement gate
     if (gate === "M") {
-      // In circuit-model.js toOperations, standalone M on qubit q gives op.qubits = [q].
-      // For M with linked classical bit, op.qubits = [q, cbit_absolute].
-      // If no explicit cbit, measure to the same index.
-      const qBit = op.qubits[0];
-      const cBit = op.qubits.length > 1 ? op.qubits[1] : qBit + numQubits;
+      // Handle [q], [q, c], or [c, q] defensively
+      const qBit = op.qubits.find(q => q < numQubits);
+      const explicitCBit = op.qubits.find(q => q >= numQubits);
+      const cBit = explicitCBit != null ? explicitCBit : qBit != null ? qBit + numQubits : null;
       if (qBit != null && cBit != null) {
         lines.push(`qc.measure(${qBit}, ${cBit - numQubits})`);
       }
@@ -247,27 +292,39 @@ function formatUQiskit(qubit, param) {
 }
 
 function formatComplexPython(c) {
-  const r = Math.abs(c[0]) < 1e-7 ? 0 : c[0];
-  const i = Math.abs(c[1]) < 1e-7 ? 0 : c[1];
+  const r = Math.abs(c[0]) < 1e-12 ? 0 : c[0];
+  const i = Math.abs(c[1]) < 1e-12 ? 0 : c[1];
   if (i === 0) return `${r}`;
   if (r === 0) return `${i}j`;
   return `(${r}${i >= 0 ? "+" : ""}${i}j)`;
 }
 
+// Extract optional display label from JSON, object, or pipe-delimited U_mat params
+function extractUMatName(param) {
+  if (!param) return "";
+  if (typeof param === "object") return param.name || "";
+  const raw = String(param).trim();
+  if (raw.startsWith("{")) {
+    try {
+      return JSON.parse(raw).name || "";
+    } catch {
+      return "";
+    }
+  }
+  if (raw.includes("|")) {
+    return raw.split("|")[0].trim();
+  }
+  return "";
+}
+
 // Format a U_mat gate call: qc.unitary(np.array(...), [qubit])
 function formatUMatQiskit(qubit, param) {
-  try {
-    const raw = paramToStr(param);
-    let p = {};
-    if (raw.startsWith("{")) {
-      p = JSON.parse(raw);
-    }
-    if (Array.isArray(p.matrix) && p.matrix.length === 4) {
-      const row0 = `[${formatComplexPython(p.matrix[0])}, ${formatComplexPython(p.matrix[1])}]`;
-      const row1 = `[${formatComplexPython(p.matrix[2])}, ${formatComplexPython(p.matrix[3])}]`;
-      const label = p.name ? `, label="${p.name}"` : "";
-      return `qc.unitary(np.array([${row0}, ${row1}]), [${qubit}]${label})`;
-    }
-  } catch {}
-  return `qc.unitary(np.eye(2), [${qubit}])`;
+  const raw = paramToStr(param).trim();
+  if (!raw) return `qc.unitary(np.eye(2), [${qubit}])`;
+  const mat = QuantumGates.U_mat(param).matrix;
+  const row0 = `[${formatComplexPython(mat[0])}, ${formatComplexPython(mat[1])}]`;
+  const row1 = `[${formatComplexPython(mat[2])}, ${formatComplexPython(mat[3])}]`;
+  const name = extractUMatName(param).replace(/"/g, '\\"');
+  const label = name ? `, label="${name}"` : "";
+  return `qc.unitary(np.array([${row0}, ${row1}]), [${qubit}]${label})`;
 }

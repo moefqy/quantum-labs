@@ -44,7 +44,7 @@ export function exportCirq(circuitData) {
 
     // Measurement gate
     if (gate === "M") {
-      const qBit = op.qubits[0];
+      const qBit = op.qubits.find((q) => q < numQubits);
       const cBit = op.qubits.find((q) => q >= numQubits);
       if (qBit != null) {
         const keyIdx = cBit != null ? cBit - numQubits : qBit;
@@ -121,7 +121,7 @@ export function exportCirq(circuitData) {
       const measuredKeys = Array.from(
         new Set(
           mOps.map(op => {
-            const qBit = op.qubits[0];
+            const qBit = op.qubits.find((q) => q < numQubits);
             const cBit = op.qubits.find((q) => q >= numQubits);
             return cBit != null ? cBit - numQubits : qBit;
           }),
@@ -183,8 +183,8 @@ function formatUCirq(qubit, param) {
 }
 
 function formatComplexPython(c) {
-  const r = Math.abs(c[0]) < 1e-7 ? 0 : c[0];
-  const i = Math.abs(c[1]) < 1e-7 ? 0 : c[1];
+  const r = Math.abs(c[0]) < 1e-12 ? 0 : c[0];
+  const i = Math.abs(c[1]) < 1e-12 ? 0 : c[1];
   if (i === 0) return `${r}`;
   if (r === 0) return `${i}j`;
   return `(${r}${i >= 0 ? "+" : ""}${i}j)`;
@@ -192,17 +192,10 @@ function formatComplexPython(c) {
 
 // Format a U_mat gate call for Cirq: cirq.MatrixGate(np.array(...))(qubits[q])
 function formatUMatCirq(qubit, param) {
-  try {
-    const raw = paramToStr(param);
-    let p = {};
-    if (raw.startsWith("{")) {
-      p = JSON.parse(raw);
-    }
-    if (Array.isArray(p.matrix) && p.matrix.length === 4) {
-      const row0 = `[${formatComplexPython(p.matrix[0])}, ${formatComplexPython(p.matrix[1])}]`;
-      const row1 = `[${formatComplexPython(p.matrix[2])}, ${formatComplexPython(p.matrix[3])}]`;
-      return `cirq.MatrixGate(np.array([${row0}, ${row1}]))(qubits[${qubit}])`;
-    }
-  } catch {}
-  return `cirq.MatrixGate(np.eye(2))(qubits[${qubit}])`;
+  const raw = paramToStr(param).trim();
+  if (!raw) return `cirq.MatrixGate(np.eye(2))(qubits[${qubit}])`;
+  const mat = QuantumGates.U_mat(param).matrix;
+  const row0 = `[${formatComplexPython(mat[0])}, ${formatComplexPython(mat[1])}]`;
+  const row1 = `[${formatComplexPython(mat[2])}, ${formatComplexPython(mat[3])}]`;
+  return `cirq.MatrixGate(np.array([${row0}, ${row1}]))(qubits[${qubit}])`;
 }

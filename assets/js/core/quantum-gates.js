@@ -30,6 +30,8 @@
 //                  ctx = { QuantumMath, QuantumGates, numQubits, cbits }
 //                  Single-qubit gates with a matrix/generator do NOT need this (handled generically).
 
+import { QuantumMath } from "./quantum-math.js";
+
 export const QuantumGates = (() => {
   "use strict";
 
@@ -347,7 +349,11 @@ export const QuantumGates = (() => {
       } else if (Array.isArray(p.raw) && p.raw.length === 4) {
         const parsed = p.raw.map(parseComplexEntry);
         if (parsed.every(Boolean)) {
-          mat = parsed;
+          mat = QuantumMath.isUnitary2x2(parsed)
+            ? parsed
+            : p.method === "qr"
+              ? QuantumMath.enforceUnitary2x2_qr(parsed)
+              : QuantumMath.enforceUnitary2x2_polar(parsed);
         }
       }
     } catch (e) {
