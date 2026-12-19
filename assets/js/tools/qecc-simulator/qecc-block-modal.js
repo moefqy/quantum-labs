@@ -143,7 +143,9 @@ export const QECCBlockModal = (() => {
       const gridCol = col + 3;
       
       for (const step of colSteps) {
-        if (step.type === 'H') {
+        if (step.type === 'X') {
+          html += `<div class="sc-node" style="grid-column: ${gridCol}; grid-row: ${step.qubit + 2};">${GateMath.toHTML("\\mathbf{X}")}</div>`;
+        } else if (step.type === 'H') {
           html += `<div class="sc-node" style="grid-column: ${gridCol}; grid-row: ${step.qubit + 2};">${GateMath.toHTML("\\mathcal{H}")}</div>`;
         } else if (step.type === 'S') {
           html += `<div class="sc-node" style="grid-column: ${gridCol}; grid-row: ${step.qubit + 2};">${GateMath.toHTML("\\mathbf{S}")}</div>`;

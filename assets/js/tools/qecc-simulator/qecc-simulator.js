@@ -739,7 +739,7 @@ class QECCSimulator extends UIComponent {
     // Logical operators and circuit descriptors
     const sf = QECCMath.toStandardForm(Hx, Hz);
     const { X_bar: xBar, Z_bar: zBar, X_bar_st: xBarSt, Z_bar_st: zBarSt } = QECCMath.deriveLogicals(sf.blocks, sf.r, sf.s, sf.K, sf.N, sf.colPerm);
-    const encoderCircuit = QECCMath.describeEncoderCircuit(n, k, sf.r, sf.s, sf.blocks.E2, sf.hx_st, sf.hz_st, sf.colPerm);
+    const encoderCircuit = QECCMath.describeEncoderCircuit(n, k, sf.r, sf.s, sf.blocks.E2, sf.hx_st, sf.hz_st, sf.colPerm, sf.xSigns, sf.zSigns);
     const stabCircuit    = QECCMath.describeStabilizerCircuit(n, k, Hx, Hz);
 
     // Syndrome LUT and distance
@@ -753,7 +753,7 @@ class QECCSimulator extends UIComponent {
     const permHz = Hz.map((row) => sf.colPerm.map((c) => row[c]));
 
     // Store result and update UI
-    this.state.analysisResult = { Hx, Hz, permHx, permHz, colPerm: sf.colPerm, isPermuted, n, k, r, r_sf: sf.r, s: sf.s, d, encoderCircuit, stabCircuit, lut, hasDegeneracy, canCorrect, xBar, zBar, xBarSt, zBarSt };
+    this.state.analysisResult = { Hx, Hz, permHx, permHz, colPerm: sf.colPerm, isPermuted, n, k, r, r_sf: sf.r, s: sf.s, d, xSigns: sf.xSigns, zSigns: sf.zSigns, encoderCircuit, stabCircuit, lut, hasDegeneracy, canCorrect, xBar, zBar, xBarSt, zBarSt };
     this._renderResults();
     this._updateURL();
     if (showToast !== false) {

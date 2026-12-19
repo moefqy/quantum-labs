@@ -344,13 +344,36 @@ export const QECCMath = (() => {
   //   r, s, K, N — code dimension parameters
   //   blocks  — extracted sub-matrices: { A1, A2, B, C1, C2, D1, E2 }
 
+  // Compute the mod-4 phase exponent p in {0, 1, 2, 3} of multiplying two N-qubit
+  // Hermitian Pauli operators: P(hxA, hzA) · P(hxB, hzB) = i^p · P(hxA ⊕ hxB, hzA ⊕ hzB).
+  // For commuting operators, p is always 0 (+1) or 2 (-1).
+  function pauliMulPhase(hxA, hzA, hxB, hzB) {
+    let phase = 0;
+    for (let q = 0; q < hxA.length; q++) {
+      const ax = hxA[q], az = hzA[q];
+      const bx = hxB[q], bz = hzB[q];
+      if ((ax === 0 && az === 0) || (bx === 0 && bz === 0) || (ax === bx && az === bz)) {
+        continue;
+      }
+      if ((ax === 1 && az === 0 && bx === 1 && bz === 1) ||
+          (ax === 1 && az === 1 && bx === 0 && bz === 1) ||
+          (ax === 0 && az === 1 && bx === 1 && bz === 0)) {
+        phase = (phase + 1) & 3;
+      } else {
+        phase = (phase + 3) & 3;
+      }
+    }
+    return phase;
+  }
+
   function toStandardForm(Hx, Hz) {
     const m = Hx.length;     // total rows (stabilizer generators)
     const N = Hx[0].length;  // physical qubits (columns)
 
-    // Working copies — row operations always applied to BOTH hx and hz
+    // Working copies — row operations always applied to BOTH hx and hz, plus Pauli sign bits
     let hx = clone(Hx);
     let hz = clone(Hz);
+    const signs = new Array(m).fill(0);
 
     // colPerm[i] = original qubit index at position i
     // Initialised to identity permutation [0, 1, ..., N-1]
@@ -375,14 +398,17 @@ export const QECCMath = (() => {
       }
       if (found === -1) continue; // no pivot in this column
 
-      // Swap found row to pivot position (both hx and hz)
+      // Swap found row to pivot position (hx, hz, and Pauli sign)
       [hx[pivotRow], hx[found]] = [hx[found], hx[pivotRow]];
       [hz[pivotRow], hz[found]] = [hz[found], hz[pivotRow]];
+      [signs[pivotRow], signs[found]] = [signs[found], signs[pivotRow]];
       xPivotCols.push(col);
 
-      // Eliminate this column in ALL other rows (GF(2) XOR)
+      // Eliminate this column in ALL other rows (signed Hermitian Pauli multiplication)
       for (let row = 0; row < m; row++) {
         if (row !== pivotRow && hx[row][col] === 1) {
+          const phase = pauliMulPhase(hx[row], hz[row], hx[pivotRow], hz[pivotRow]);
+          signs[row] ^= signs[pivotRow] ^ (phase === 2 ? 1 : 0);
           for (let c = 0; c < N; c++) {
             hx[row][c] ^= hx[pivotRow][c];
             hz[row][c] ^= hz[pivotRow][c];
@@ -416,14 +442,17 @@ export const QECCMath = (() => {
       }
       if (found === -1) continue;
 
-      // Swap rows (hx is 0 for these rows, so swapping hx has no effect)
+      // Swap rows (hx, hz, and Pauli sign)
       [hx[pivotRow2], hx[found]] = [hx[found], hx[pivotRow2]];
       [hz[pivotRow2], hz[found]] = [hz[found], hz[pivotRow2]];
+      [signs[pivotRow2], signs[found]] = [signs[found], signs[pivotRow2]];
       zPivotCols.push(col);
 
-      // Eliminate this column in ALL rows (including the top r rows' hz)
+      // Eliminate this column in ALL rows (signed Hermitian Pauli multiplication)
       for (let row = 0; row < m; row++) {
         if (row !== pivotRow2 && hz[row][col] === 1) {
+          const phase = pauliMulPhase(hx[row], hz[row], hx[pivotRow2], hz[pivotRow2]);
+          signs[row] ^= signs[pivotRow2] ^ (phase === 2 ? 1 : 0);
           for (let c = 0; c < N; c++) {
             hx[row][c] ^= hx[pivotRow2][c];
             hz[row][c] ^= hz[pivotRow2][c];
@@ -476,6 +505,9 @@ export const QECCMath = (() => {
       colPerm,
       hx_st: hx,
       hz_st: hz,
+      signs,
+      xSigns: signs.slice(0, r),
+      zSigns: signs.slice(r, r + s),
       blocks: { A1, A2, B, C1, C2, D1, E2 }
     };
   }
@@ -1007,16 +1039,29 @@ export const QECCMath = (() => {
 
   // Encoder circuit descriptor
   //
+  // Phase 0: Ancilla sign initialization (X on ancillas whose standard-form row acquired a -1 phase)
   // Phase 1: Controlled-X from data qubits (n-k..n-1) to Z-pivot ancillas (r..r+s-1) via E2
   // Phase 2: Hadamard on X-pivot ancillas (0..r-1), followed by controlled-Pauli gates
   //          determined by standard-form rows [Hx_st | Hz_st].
   //
-  // Returns: { n, k, r, s, steps[{type, qubit|control+targets}] }
+  // Returns: { n, k, r, s, steps[{type, qubit|control+targets}], dataQubits }
 
-  function describeEncoderCircuit(n, k, r, s, E2, hx_st, hz_st, colPerm = null) {
+  function describeEncoderCircuit(n, k, r, s, E2, hx_st, hz_st, colPerm = null, xSigns = null, zSigns = null) {
     const steps = [];
     // Map standard-form qubit index to physical wire index
     const phys = (q) => (colPerm && colPerm[q] !== undefined ? colPerm[q] : q);
+
+    // Phase 0: Flip ancillas into |1⟩ (-1 eigenstate of Z) for rows with negative standard-form sign
+    for (let i = 0; i < r; i++) {
+      if (xSigns?.[i] === 1) {
+        steps.push({ type: 'X', qubit: phys(i) });
+      }
+    }
+    for (let j = 0; j < s; j++) {
+      if (zSigns?.[j] === 1) {
+        steps.push({ type: 'X', qubit: phys(r + j) });
+      }
+    }
 
     // Phase 1: Map data parities to Z-pivots via E2 block
     for (let i = 0; i < k; i++) {
@@ -1394,6 +1439,7 @@ export const QECCMath = (() => {
     gf4ToSymplectic,
     checkSIP,
     computeNKr,
+    pauliMulPhase,
     toStandardForm,
     deriveLogicals,
     parseMatrix,
