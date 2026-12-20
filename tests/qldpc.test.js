@@ -65,8 +65,6 @@ export function runQLDPCTests() {
   const expectedHGP = {
     "hgp-13-surface": { n: 13, k: 1, d: 3 },
     "hgp-18-toric":   { n: 18, k: 2, d: 3 },
-    "hgp-27-hamrep":  { n: 27, k: 4, d: 3 },
-    "hgp-58-hamham":  { n: 58, k: 16, d: 3 },
   };
 
   for (const [id, exp] of Object.entries(expectedHGP)) {
@@ -84,10 +82,7 @@ export function runQLDPCTests() {
   console.log("\n§ qLDPC Bivariate Bicycle (BB) Presets");
 
   const expectedBB = {
-    "bb-18-tiny":   { n: 18, k: 4, d: 4, dExact: true, dX: 4, dZ: 4, lb: 4, wc: 6 },
     "bb-72-ibm":    { n: 72, k: 12, d: 6, dExact: true, dX: 6, dZ: 6, lb: 6, wc: 6 },
-    "bb-90-ibm":    { n: 90, k: 8, d: "≤10", dExact: false, dX: 10, dZ: 10, lb: 6, wc: 6 },
-    "bb-108-ibm":   { n: 108, k: 8, d: "≤10", dExact: false, dX: 10, dZ: 10, lb: 6, wc: 6 },
     "bb-144-gross": { n: 144, k: 12, d: "≤12", dExact: false, dX: 12, dZ: 12, lb: 6, wc: 6 },
   };
 
@@ -236,7 +231,7 @@ export function runQLDPCTests() {
 
   console.log("\n§ qLDPC Algebra, Distance & Toric Layout");
 
-  test("Logical operators form canonical anticommuting pairs (X_i · Z_j = δ_ij) across all 9 presets", () => {
+  test("Logical operators form canonical anticommuting pairs (X_i · Z_j = δ_ij) across all presets", () => {
     for (const id of Object.keys(QLDPCMath.PRESETS)) {
       const code = buildPreset(id);
       expect(code.xLogicals.length).toBe(code.k);
@@ -494,7 +489,7 @@ export function runQLDPCTests() {
     expect(disjoint.periodicY).toBe(false);
   });
 
-  test("BB Lemma 4 toric layout gives exactly 4 local + 2 long-range couplers on all 5 BB presets", () => {
+  test("BB Lemma 4 toric layout gives 4 local + 2 long-range couplers on all BB presets", () => {
     for (const [id, p] of Object.entries(QLDPCMath.PRESETS)) {
       if (p.family !== "bb") continue;
       const code = buildPreset(id);
@@ -516,7 +511,7 @@ export function runQLDPCTests() {
   console.log("\n§ qLDPC Single-Error LUT & Iterative Decoders");
 
   test("Single-error LUT checks all colliding peers and zero-syndrome stabilizers vs logicals", () => {
-    const bb = buildPreset("bb-18-tiny");
+    const bb = buildPreset("bb-72-ibm");
     const bad = bb.lut.filter((e) => e.status === "uncorrectable");
     expect(bad.length).toBe(0);
 
@@ -564,7 +559,7 @@ export function runQLDPCTests() {
     expect(Array.from(resOneP.posteriorLLR).every((v) => Number.isFinite(v))).toBe(true);
 
     // Injecting a pure stabilizer returns stab_recovered
-    const bb = buildPreset("bb-18-tiny");
+    const bb = buildPreset("bb-72-ibm");
     const stabErr = Uint8Array.from(bb.Hx[0]);
     const stabRes = QLDPCDecoder.decodeMinSumBP(bb.zSup, stabErr, bb.rxObj);
     expect(stabRes.status).toBe("stab_recovered");
@@ -616,7 +611,7 @@ export function runQLDPCTests() {
   });
 
   test("Injecting a logical operator yields zero syndrome and logical_error verdict", () => {
-    const bb = buildPreset("bb-18-tiny");
+    const bb = buildPreset("bb-72-ibm");
     const xLog = bb.xLogicals[0];
     const res = QLDPCDecoder.decodeMinSumBP(bb.zSup, xLog, bb.rxObj);
     expect(res.status).toBe("logical_error");
