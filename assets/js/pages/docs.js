@@ -337,7 +337,7 @@ export const DocumentationPage = (() => {
               <h3>How to use</h3>
               <ol>
                 <li>Open the <strong>QECC Simulator</strong> from the Tools menu.</li>
-                <li>Select a preset code from the toolbar (e.g., <code>[[7,1,3]] Steane Code</code>) or enter your own custom parity-check matrices and click <strong>Analyze</strong>.</li>
+                <li>Select a preset code from the toolbar (e.g., <code>[[7, 1, 3]] Steane Code</code>) or enter your own custom parity-check matrices and click <strong>Analyze</strong>.</li>
                 <li>The simulator evaluates the code against all single-qubit errors, classifies degenerate vs. uncorrectable syndromes, and generates the complete lookup table.</li>
                 <li>Click on the <strong>Encoder</strong> or <strong>Stabilizer</strong> blocks in the pipeline to view the automatically generated quantum circuits.</li>
                 <li>Click on the <strong>Quantum Channels</strong> block to see the mathematical definition of the evaluated error space.</li>

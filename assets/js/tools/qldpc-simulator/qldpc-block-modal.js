@@ -13,6 +13,8 @@ export const QLDPCBlockModal = (() => {
   let selectedCheckType = "X";
   let selectedCheckIdx = 0;
 
+  // Modal Lifecycle
+
   // Create and append the reusable block inspection modal element idempotently.
   function createModalHTML() {
     if (document.getElementById("qldpc-block-modal")) return;
@@ -92,12 +94,12 @@ export const QLDPCBlockModal = (() => {
       return { title: "qLDPC Block", html: renderEmptyState("Analyze a code first to inspect this block.") };
     }
     switch (blockId) {
-      case "encoder":         return renderEncoder(data);
+      case "encoder": return renderEncoder(data);
       case "quantum-channel": return renderQuantumChannel(data);
-      case "stabilizer":      return renderStabilizer(data);
-      case "syndrome":        return renderSyndromeProcessing(data);
-      case "correction":      return renderErrorCorrection(data, opts);
-      default:                return { title: "Unknown Block", html: renderEmptyState("No content available.") };
+      case "stabilizer": return renderStabilizer(data);
+      case "syndrome": return renderSyndromeProcessing(data);
+      case "correction": return renderErrorCorrection(data, opts);
+      default: return { title: "Unknown Block", html: renderEmptyState("No content available.") };
     }
   }
 
@@ -303,7 +305,7 @@ export const QLDPCBlockModal = (() => {
   // Render the Encoder block (Logical Encoding Map, Algebraic Construction & CSS Homology).
   function renderEncoder(data) {
     const { n, k, d, rxObj, rzObj } = data;
-    const title = `Encoder of [[${n}, ${k}, ${d}]] Quantum LDPC Codes`;
+    const title = `Encoder of [[${n}, ${k}, ${d}]] Quantum LDPC Code`;
     const r = rxObj.rank + rzObj.rank;
     const encMapTex =
       k > 0
@@ -334,7 +336,7 @@ export const QLDPCBlockModal = (() => {
   // Render the Quantum Channels block (CSS Pauli Noise Model & Decoupled Syndrome Map).
   function renderQuantumChannel(data) {
     const { n, k, d, xSup, zSup } = data;
-    const title = `Quantum Channel of [[${n}, ${k}, ${d}]] Quantum LDPC Codes`;
+    const title = `Quantum Channel of [[${n}, ${k}, ${d}]] Quantum LDPC Code`;
     const html = `
       <div class="qecc-modal-section">
         <div class="qecc-modal-subsection-label">Channel Action &amp; CSS Pauli Error Model</div>
@@ -718,7 +720,7 @@ export const QLDPCBlockModal = (() => {
   // Render the Stabilizer block (Sparse Parity-Check Matrices Hx, Hz & Clickable Spy Circuits).
   function renderStabilizer(data) {
     const { Hx, Hz, n, k, d, splitCol, rxObj, rzObj, wcX, wcZ, wv, wvX, wvZ, fourCyclesX, fourCyclesZ } = data;
-    const title = `Stabilizer Generators of [[${n}, ${k}, ${d}]] Quantum LDPC Codes`;
+    const title = `Stabilizer Generators of [[${n}, ${k}, ${d}]] Quantum LDPC Code`;
     const onesX = data.xSup.reduce((a, s) => a + s.length, 0);
     const onesZ = data.zSup.reduce((a, s) => a + s.length, 0);
     const density = (((onesX + onesZ) / Math.max(1, (Hx.length + Hz.length) * n)) * 100).toFixed(1);
@@ -1028,7 +1030,7 @@ export const QLDPCBlockModal = (() => {
 
   // Render the Syndrome Processing block (Ancilla Syndrome Extraction Circuit & Lattice Coupler Footprint).
   function renderSyndromeProcessing(data) {
-    const title = `Syndrome Extraction of [[${data.n}, ${data.k}, ${data.d}]] Quantum LDPC Codes`;
+    const title = `Syndrome Extraction of [[${data.n}, ${data.k}, ${data.d}]] Quantum LDPC Code`;
     return {
       title,
       html: "",
@@ -1392,7 +1394,7 @@ export const QLDPCBlockModal = (() => {
   // Render the Error Correction block (Single-Qubit Verdict, Interactive Decoder & Recovery Criterion).
   function renderErrorCorrection(data, opts = {}) {
     const { n, k, d, lut } = data;
-    const title = `Error Correction of [[${n}, ${k}, ${d}]] Quantum LDPC Codes`;
+    const title = `Error Correction of [[${n}, ${k}, ${d}]] Quantum LDPC Code`;
 
     const hasUncorrectable = lut.some((e) => e.status === "uncorrectable");
     const hasDegeneracy = lut.some((e) => e.status === "degenerate");

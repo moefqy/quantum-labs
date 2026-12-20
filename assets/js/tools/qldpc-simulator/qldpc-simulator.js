@@ -640,7 +640,7 @@ class QLDPCSimulator extends UIComponent {
       const dRel = isBoundD ? "≤" : "=";
       const dVal = isBoundD ? code.d.slice(1) : code.d;
       this.elements.paramsBlock.innerHTML = `
-        <div class="qecc-params-title">[[${code.n}, ${code.k}, ${code.d}]] Quantum LDPC Codes</div>
+        <div class="qecc-params-title">[[${code.n}, ${code.k}, ${code.d}]] Quantum LDPC Code</div>
         <div class="qecc-params-row">
           <div class="qecc-param-item"><span class="qecc-param-label">${GateMath.toHTML("N")} =</span><span class="qecc-param-val">${code.n}</span></div>
           <div class="qecc-param-item"><span class="qecc-param-label">${GateMath.toHTML("K")} =</span><span class="qecc-param-val">${code.k}</span></div>

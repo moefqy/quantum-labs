@@ -1,7 +1,6 @@
 // QUANTUM LABS — QECC Block Modal
 // Controls the sub-modal overlay for inspecting QECC pipeline blocks.
 // Each pipeline block click calls QECCBlockModal.open(blockId, data).
-// Pattern follows mini-circuit-modal.js (separate dedicated modal file).
 
 import { GateMath } from "../../core/math-renderer.js";
 
@@ -11,7 +10,9 @@ export const QECCBlockModal = (() => {
   let modalEl = null;
   let currentOnClose = null;
 
-  // Creates and appends the modal DOM element idempotently.
+  // Modal Lifecycle
+
+  // Create and append the modal DOM element idempotently.
   function createModalHTML() {
     if (document.getElementById("qecc-block-modal")) return;
 
@@ -52,7 +53,7 @@ export const QECCBlockModal = (() => {
     });
   }
 
-  // Opens the modal for a specific pipeline block.
+  // Open the modal for a specific pipeline block.
   function open(blockId, data, onClose) {
     createModalHTML();
     if (!modalEl) return;
@@ -69,7 +70,7 @@ export const QECCBlockModal = (() => {
     modalEl.classList.add("open");
   }
 
-  // Closes the modal and triggers the optional onClose callback.
+  // Close the modal and trigger the optional onClose callback.
   function close() {
     if (!modalEl) return;
     modalEl.classList.remove("open");
@@ -77,17 +78,22 @@ export const QECCBlockModal = (() => {
     currentOnClose = null;
   }
 
+  // Render an empty state placeholder for blocks with no data.
+  function renderEmptyState(msg) {
+    return `<div class="qecc-modal-empty"><p>${msg}</p></div>`;
+  }
+
   // Block Content Renderers
 
-  // Renders the specific content for a given pipeline block.
+  // Dispatch to the appropriate renderer for the clicked pipeline block.
   function renderBlockContent(blockId, data) {
     switch (blockId) {
-      case "encoder":    return renderEncoder(data);
+      case "encoder": return renderEncoder(data);
       case "quantum-channel": return renderQuantumChannel(data);
       case "stabilizer": return renderStabilizer(data);
-      case "syndrome":   return renderSyndromeProcessing(data);
-      case "correction": return renderCorrection(data);
-      default:           return { title: "Unknown Block", html: "<p>No content available.</p>" };
+      case "syndrome": return renderSyndromeProcessing(data);
+      case "correction": return renderErrorCorrection(data);
+      default: return { title: "Unknown Block", html: "<p>No content available.</p>" };
     }
   }
 
@@ -143,13 +149,13 @@ export const QECCBlockModal = (() => {
       const gridCol = col + 3;
       
       for (const step of colSteps) {
-        if (step.type === 'X') {
+        if (step.type === "X") {
           html += `<div class="sc-node" style="grid-column: ${gridCol}; grid-row: ${step.qubit + 2};">${GateMath.toHTML("\\mathbf{X}")}</div>`;
-        } else if (step.type === 'H') {
+        } else if (step.type === "H") {
           html += `<div class="sc-node" style="grid-column: ${gridCol}; grid-row: ${step.qubit + 2};">${GateMath.toHTML("\\mathcal{H}")}</div>`;
-        } else if (step.type === 'S') {
+        } else if (step.type === "S") {
           html += `<div class="sc-node" style="grid-column: ${gridCol}; grid-row: ${step.qubit + 2};">${GateMath.toHTML("\\mathbf{S}")}</div>`;
-        } else if (step.type === 'MULTI_CTRL') {
+        } else if (step.type === "MULTI_CTRL") {
           const qs = [step.control, ...step.targets.map(t => t.qubit)];
           const top = Math.min(...qs);
           const bottom = Math.max(...qs);
@@ -169,7 +175,7 @@ export const QECCBlockModal = (() => {
       </div>
     `;
 
-    return { title: "Encoder Circuit of [[" + n + ", " + k + ", " + d + "]] Quantum Codes", html };
+    return { title: `Encoder Circuit of [[${n}, ${k}, ${d}]] Quantum Code`, html };
   }
 
   // Quantum Channel
@@ -217,7 +223,7 @@ export const QECCBlockModal = (() => {
       </div>
     `;
 
-    return { title: "Quantum Channel of [[" + n + ", " + k + ", " + d + "]] Quantum Codes", html };
+    return { title: `Quantum Channel of [[${n}, ${k}, ${d}]] Quantum Code`, html };
   }
 
   // Stabilizer
@@ -305,7 +311,7 @@ export const QECCBlockModal = (() => {
       </div>
     `;
 
-    return { title: "Stabilizer Generators of [[" + n + ", " + k + ", " + d + "]] Quantum Codes", html };
+    return { title: `Stabilizer Generators of [[${n}, ${k}, ${d}]] Quantum Code`, html };
   }
 
   // Syndrome Processing
@@ -327,13 +333,13 @@ export const QECCBlockModal = (() => {
 
     // Grid column indices (1-indexed)
     const COL_QLABEL = 1; // |0> labels
-    const COL_L_SP   = 2; // gap between |0> and H1
-    const COL_H1     = 3; // H gate for ancillas
+    const COL_L_SP = 2; // gap between |0> and H1
+    const COL_H1 = 3; // H gate for ancillas
     const COL_G_BASE = 4; // Column for generator 1
-    const COL_H2     = 4 + r; // H gate 2 for ancillas
-    const COL_M      = 5 + r; // Measurement for ancillas
-    const COL_CW     = 6 + r; // Classical double wire
-    const COL_SJ     = 7 + r; // S_j labels
+    const COL_H2 = 4 + r; // H gate 2 for ancillas
+    const COL_M = 5 + r; // Measurement for ancillas
+    const COL_CW = 6 + r; // Classical double wire
+    const COL_SJ = 7 + r; // S_j labels
     let html = `
       <div class="qecc-modal-section qecc-modal-section--center-scroll">
         <!-- --sc-col-width: 28px drives brace margin in CSS -->
@@ -397,13 +403,13 @@ export const QECCBlockModal = (() => {
     html += `        </div>
       </div>`;
 
-    return { title: "Syndrome Extraction of [[" + n + ", " + k + ", " + d + "]] Quantum Codes", html };
+    return { title: `Syndrome Extraction of [[${n}, ${k}, ${d}]] Quantum Code`, html };
   }
 
   // Error Correction
 
-  // Renders the Error Correction block, applying the final fix.
-  function renderCorrection(data) {
+  // Render the Error Correction block showing single-qubit syndrome lookup and verdict.
+  function renderErrorCorrection(data) {
     const { lut, hasDegeneracy, canCorrect, n, k, d } = data;
     if (!lut) {
       return { title: "Error Correction", html: renderEmptyState("Analyze a code to see error correction details.") };
@@ -429,7 +435,7 @@ export const QECCBlockModal = (() => {
       const syndromeHTML = `<code class="qecc-syndrome-bits">${entry.syndromeStr}</code>`;
       const correctionHTML = `<span class="qecc-pauli">${entry.correction}</span>`;
       let statusHtml;
-      if (entry.status === "ambiguous" || entry.isCorrectable === false) {
+      if (entry.status === "uncorrectable" || entry.isCorrectable === false) {
         const title = entry.degeneracy
           ? `Collides with logically distinct error (${entry.degeneracy}; E₁E₂ ∉ S) — cannot correct`
           : "Collides with logically distinct error (E₁E₂ ∉ S) — cannot correct";
@@ -448,12 +454,7 @@ export const QECCBlockModal = (() => {
     html += `</tbody></table></div>`;
     html += `<div class="qecc-modal-section">${verdict}</div>`;
 
-    return { title: "Error Correction of [[" + n + ", " + k + ", " + d + "]] Quantum Codes", html };
-  }
-
-  // Renders an empty state placeholder for blocks with no data.
-  function renderEmptyState(msg) {
-    return `<div class="qecc-modal-empty"><p>${msg}</p></div>`;
+    return { title: `Error Correction of [[${n}, ${k}, ${d}]] Quantum Code`, html };
   }
 
   return { open, close };

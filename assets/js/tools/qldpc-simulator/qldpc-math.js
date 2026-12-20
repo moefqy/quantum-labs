@@ -48,7 +48,7 @@ export const QLDPCMath = (() => {
     },
     "bb-72-ibm": {
       id: "bb-72-ibm",
-      name: "[[72, 12, 6]] IBM BB Code",
+      name: "[[72, 12, 6]] Bivariate Bicycle Code",
       codeType: "Bivariate Bicycle",
       family: "bb",
       l: 6,
@@ -272,6 +272,11 @@ export const QLDPCMath = (() => {
   }
 
   // Logical Basis & Distance
+  //
+  // CSS homology quotient spaces:
+  //   X̄ ∈ ker(H_Z) \ rowspace(H_X),   Z̄ ∈ ker(H_X) \ rowspace(H_Z)
+  // Canonical pairing inverts the GF(2) Gram matrix G_{ij} = X̄_i · Z̄_j (mod 2)
+  // so that Z̄' = G^{-T} Z̄ satisfies X̄_i · Z̄'_j = δ_{ij} (mod 2).
 
   // Pair X and Z logical bases into canonical anticommuting pairs (X_i . Z_j = delta_ij mod 2).
   function canonicalizeLogicalPairs(xLogicals, zLogicals, n) {
@@ -450,108 +455,19 @@ export const QLDPCMath = (() => {
     return cycles;
   }
 
-  // Single-Error Syndrome LUT
-
-  // Build single-qubit (t=1) CSS syndrome LUT classifying non-degenerate, degenerate, and uncorrectable errors.
-  function buildSingleErrorLUT(code) {
-    const { n, xSup, zSup, rxObj, rzObj } = code;
-    const entries = [
-      {
-        label: "I",
-        latex: "I",
-        axis: "X",
-        qubit: -1,
-        key: "I:0",
-        checks: [],
-        syndromeText: "0",
-      },
-    ];
-
-    const addAxis = (axis, sups, sym) => {
-      for (let q = 0; q < n; q++) {
-        const hit = [];
-        for (let i = 0; i < sups.length; i++) {
-          if (sups[i].includes(q)) hit.push(i + 1);
-        }
-        entries.push({
-          label: `${axis}_${q}`,
-          latex: `${axis}_{${q}}`,
-          axis,
-          qubit: q,
-          key: `${axis}:${hit.join(",")}`,
-          checks: hit,
-          syndromeText: hit.length > 0 ? hit.map((i) => `${sym}${i}`).join(" ") : "0",
-        });
-      }
-    };
-
-    addAxis("X", zSup, "z");
-    addAxis("Z", xSup, "x");
-
-    const groups = new Map();
-    for (const entry of entries) {
-      if (entry.qubit < 0) continue;
-      if (!groups.has(entry.key)) groups.set(entry.key, []);
-      groups.get(entry.key).push(entry);
-    }
-
-    const zeroX = groups.get("X:") || [];
-    const zeroZ = groups.get("Z:") || [];
-    const zeroGroup = [entries[0], ...zeroX, ...zeroZ];
-
-    // Check Knill-Laflamme equivalence E_a E_b in S for any pair of zero-syndrome CSS errors
-    const areZeroPeersEquivalent = (a, b) => {
-      const dx = new Uint8Array(n);
-      const dz = new Uint8Array(n);
-      if (a.qubit >= 0) (a.axis === "X" ? dx : dz)[a.qubit] ^= 1;
-      if (b.qubit >= 0) (b.axis === "X" ? dx : dz)[b.qubit] ^= 1;
-      return inRowSpace(dx, rxObj) && inRowSpace(dz, rzObj);
-    };
-
-    return entries.map((entry) => {
-      if (entry.qubit < 0 || entry.checks.length === 0) {
-        if (zeroGroup.length === 1) {
-          return { ...entry, status: "non-degenerate", peer: null };
-        }
-        const otherPeers = zeroGroup.filter((p) => p !== entry);
-        const nonEquivPeers = otherPeers.filter((other) => !areZeroPeersEquivalent(entry, other));
-        const isDegenerate = nonEquivPeers.length === 0;
-        const peerLabels = (isDegenerate ? otherPeers : nonEquivPeers).map((p) => p.label).join(", ");
-        return {
-          ...entry,
-          status: isDegenerate ? "degenerate" : "uncorrectable",
-          peer: peerLabels,
-        };
-      }
-
-      const stabRref = entry.axis === "X" ? rxObj : rzObj;
-      const peers = groups.get(entry.key);
-      if (peers.length === 1) {
-        return { ...entry, status: "non-degenerate", peer: null };
-      }
-
-      // Knill-Laflamme check: every colliding peer must satisfy E_a E_b in S
-      const otherPeers = peers.filter((p) => p !== entry);
-      const nonEquivPeers = [];
-      for (const other of otherPeers) {
-        const diff = new Uint8Array(n);
-        diff[entry.qubit] = 1;
-        diff[other.qubit] = 1;
-        if (!inRowSpace(diff, stabRref)) {
-          nonEquivPeers.push(other);
-        }
-      }
-      const isDegenerate = nonEquivPeers.length === 0;
-      const peerLabels = (isDegenerate ? otherPeers : nonEquivPeers).map((p) => p.label).join(", ");
-      return {
-        ...entry,
-        status: isDegenerate ? "degenerate" : "uncorrectable",
-        peer: peerLabels,
-      };
-    });
-  }
-
   // Dynamic BigInt Distance Solver (Pryadko QDistRnd ISD + Exact Meet-in-the-Middle)
+  //
+  // CSS sector distances:
+  //   d_X = min { wt(v) : v ∈ ker(H_Z) \ rowspace(H_X) }
+  //   d_Z = min { wt(v) : v ∈ ker(H_X) \ rowspace(H_Z) }
+  //   d   = min(d_X, d_Z)
+  //
+  // Strategy (exact whenever provable, honest certified bounds otherwise):
+  //   1. Exact Gray-code enumeration over ker(H_other) when dim(ker) <= 14.
+  //   2. Pryadko QDistRnd ISD upper bound (80 deterministic column-permutation RREF trials).
+  //   3. Lossless Meet-in-the-Middle coset certifier (single rep per syndrome):
+  //      proves exact lower bound up to w <= 4 (general CSS) or w <= 5 (BB codes via
+  //      cyclic translation anchors {0, N}). If ub <= certified cap + 1, d = ub is exact.
 
   // Count set bits in a non-negative BigInt bitmask.
   function popcountBig(x) {
@@ -851,6 +767,116 @@ export const QLDPCMath = (() => {
     return { lb: maxCheck + 1, ub, exact: false };
   }
 
+  // Syndrome LUT
+  //
+  // Decoupled CSS single-qubit (t=1) syndromes:
+  //   X_q triggers Z-checks: s_Z(X_q) = column q of H_Z
+  //   Z_q triggers X-checks: s_X(Z_q) = column q of H_X
+  //
+  // Knill-Laflamme classification per error:
+  //   "non-degenerate" — unique syndrome
+  //   "degenerate"     — shared syndrome where every peer pair satisfies E_a·E_b ∈ S
+  //   "uncorrectable"  — shared syndrome with a logically distinct collision (E_a·E_b ∉ S)
+
+  // Build single-qubit (t=1) CSS syndrome LUT classifying non-degenerate, degenerate, and uncorrectable errors.
+  function buildSyndromeLUT(code) {
+    const { n, xSup, zSup, rxObj, rzObj } = code;
+    const entries = [
+      {
+        label: "I",
+        latex: "I",
+        axis: "X",
+        qubit: -1,
+        key: "I:0",
+        checks: [],
+        syndromeText: "0",
+      },
+    ];
+
+    const addAxis = (axis, sups, sym) => {
+      for (let q = 0; q < n; q++) {
+        const hit = [];
+        for (let i = 0; i < sups.length; i++) {
+          if (sups[i].includes(q)) hit.push(i + 1);
+        }
+        entries.push({
+          label: `${axis}_${q}`,
+          latex: `${axis}_{${q}}`,
+          axis,
+          qubit: q,
+          key: `${axis}:${hit.join(",")}`,
+          checks: hit,
+          syndromeText: hit.length > 0 ? hit.map((i) => `${sym}${i}`).join(" ") : "0",
+        });
+      }
+    };
+
+    addAxis("X", zSup, "z");
+    addAxis("Z", xSup, "x");
+
+    const groups = new Map();
+    for (const entry of entries) {
+      if (entry.qubit < 0) continue;
+      if (!groups.has(entry.key)) groups.set(entry.key, []);
+      groups.get(entry.key).push(entry);
+    }
+
+    const zeroX = groups.get("X:") || [];
+    const zeroZ = groups.get("Z:") || [];
+    const zeroGroup = [entries[0], ...zeroX, ...zeroZ];
+
+    // Check Knill-Laflamme equivalence E_a E_b in S for any pair of zero-syndrome CSS errors
+    const areZeroPeersEquivalent = (a, b) => {
+      const dx = new Uint8Array(n);
+      const dz = new Uint8Array(n);
+      if (a.qubit >= 0) (a.axis === "X" ? dx : dz)[a.qubit] ^= 1;
+      if (b.qubit >= 0) (b.axis === "X" ? dx : dz)[b.qubit] ^= 1;
+      return inRowSpace(dx, rxObj) && inRowSpace(dz, rzObj);
+    };
+
+    return entries.map((entry) => {
+      if (entry.qubit < 0 || entry.checks.length === 0) {
+        if (zeroGroup.length === 1) {
+          return { ...entry, status: "non-degenerate", peer: null };
+        }
+        const otherPeers = zeroGroup.filter((p) => p !== entry);
+        const nonEquivPeers = otherPeers.filter((other) => !areZeroPeersEquivalent(entry, other));
+        const isDegenerate = nonEquivPeers.length === 0;
+        const peerLabels = (isDegenerate ? otherPeers : nonEquivPeers).map((p) => p.label).join(", ");
+        return {
+          ...entry,
+          status: isDegenerate ? "degenerate" : "uncorrectable",
+          peer: peerLabels,
+        };
+      }
+
+      const stabRref = entry.axis === "X" ? rxObj : rzObj;
+      const peers = groups.get(entry.key);
+      if (peers.length === 1) {
+        return { ...entry, status: "non-degenerate", peer: null };
+      }
+
+      // Knill-Laflamme check: every colliding peer must satisfy E_a E_b in S
+      const otherPeers = peers.filter((p) => p !== entry);
+      const nonEquivPeers = [];
+      for (const other of otherPeers) {
+        const diff = new Uint8Array(n);
+        diff[entry.qubit] = 1;
+        diff[other.qubit] = 1;
+        if (!inRowSpace(diff, stabRref)) {
+          nonEquivPeers.push(other);
+        }
+      }
+      const isDegenerate = nonEquivPeers.length === 0;
+      const peerLabels = (isDegenerate ? otherPeers : nonEquivPeers).map((p) => p.label).join(", ");
+      return {
+        ...entry,
+        status: isDegenerate ? "degenerate" : "uncorrectable",
+        peer: peerLabels,
+      };
+    });
+  }
+
   // Code Analysis & Finalization
 
   // Compute full code metrics, canonical logical operators, and single-error LUT for any CSS construction.
@@ -979,11 +1005,23 @@ export const QLDPCMath = (() => {
       zLogicals,
     };
 
-    code.lut = ortho ? buildSingleErrorLUT(code) : [];
+    code.lut = ortho ? buildSyndromeLUT(code) : [];
     return code;
   }
 
   // Hypergraph Product (HGP)
+  //
+  // Tillich-Zemor construction from two classical parity-check matrices H1 (r1×n1) and H2 (r2×n2):
+  //
+  //   H_X = [ H1 ⊗ I_{n2}  |  I_{r1} ⊗ H2^T ]   (r1·n2 × N)
+  //   H_Z = [ I_{n1} ⊗ H2  |  H1^T ⊗ I_{r2} ]   (n1·r2 × N)
+  //
+  // CSS orthogonality holds identically: H_X · H_Z^T = H1 ⊗ H2^T + H1 ⊗ H2^T = 0 (mod 2).
+  // Parameters (with k_i = dim ker(H_i), k_i^T = dim ker(H_i^T)):
+  //   N   = n1·n2 + r1·r2   (left block L of size n1·n2, right block R of size r1·r2)
+  //   K   = k1·k2 + k1^T·k2^T
+  //   d_X = min(d2 [if k1 > 0], d1^T [if k2^T > 0])
+  //   d_Z = min(d1 [if k2 > 0], d2^T [if k1^T > 0])
 
   // Extract cyclic ring ordering if H's Tanner graph is a single 2n-cycle (any permutation or shift direction).
   function findCyclicRingOrder(H) {
@@ -1245,6 +1283,20 @@ export const QLDPCMath = (() => {
   }
 
   // Bivariate Bicycle (BB)
+  //
+  // Bravyi et al. (2024) CSS codes over the abelian group algebra R = F2[x,y] / (x^l - 1, y^m - 1):
+  //   N = l·m,  n = 2N qubits (L-block [0..N-1], R-block [N..2N-1]).
+  //   A = a(x, y), B = b(x, y) are N×N commuting binary block-circulant matrices:
+  //
+  //     H_X = [ A   |  B   ]   (N × 2N)
+  //     H_Z = [ B^T |  A^T ]   (N × 2N)
+  //
+  //   CSS orthogonality holds automatically since A and B commute: A·B + B·A = 0 (mod 2).
+  //
+  // Lemma 4 Toric Embedding (findBBToricLayout):
+  //   Finds shift differences gA = a_j - a_i and gB = b_q - b_p generating Z_l × Z_m with
+  //   ord(gA)·ord(gB) = l·m, mapping checks and qubits onto a 2μ × 2λ periodic torus where
+  //   each check connects to 4 nearest-neighbor local qubits plus remaining long-range couplers.
 
   // Find a Bravyi et al. (2024) Lemma 4 toric embedding yielding 4 nearest-neighbor local edges per check.
   function findBBToricLayout(l, m, aTerms, bTerms) {
@@ -1477,7 +1529,7 @@ export const QLDPCMath = (() => {
     computeClassicalDistance,
     computeExactSectorDistance,
     countFourCycles,
-    buildSingleErrorLUT,
+    buildSyndromeLUT,
     buildHGP,
     buildBB,
     buildCustomCSS,

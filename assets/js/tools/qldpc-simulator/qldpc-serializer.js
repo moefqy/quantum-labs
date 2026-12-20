@@ -1,9 +1,11 @@
 // QUANTUM LABS — qLDPC Serializer
 // Handles URL serialization and deserialization for the qLDPC Simulator state.
 
-export const QLDPCSerializer = {
+export const QLDPCSerializer = (() => {
+  "use strict";
+
   // Parse URL search parameters and restore the qLDPC simulator inputs and analysis.
-  initFromURL(simulator, QLDPCMath) {
+  function initFromURL(simulator, QLDPCMath) {
     const params = new URLSearchParams(window.location.search);
     const family = params.get("qldpc");
     if (!family || !QLDPCMath.CODE_FAMILIES[family]) return;
@@ -50,10 +52,10 @@ export const QLDPCSerializer = {
     if (shouldAnalyze) {
       setTimeout(() => simulator.handleAnalyze(false), 50);
     }
-  },
+  }
 
   // Serialize the active qLDPC simulator configuration into browser URL search parameters.
-  updateURL(simulator) {
+  function updateURL(simulator) {
     const family = simulator.state.family;
     if (!family) return;
 
@@ -83,5 +85,10 @@ export const QLDPCSerializer = {
 
     const newUrl = `${window.location.pathname}?${params.toString()}`;
     window.history.replaceState({}, "", newUrl);
-  },
-};
+  }
+
+  return {
+    initFromURL,
+    updateURL,
+  };
+})();

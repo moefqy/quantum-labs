@@ -1,6 +1,6 @@
 // QUANTUM LABS — QECC Simulator
 // Interactive tool for designing and analyzing quantum error-correcting codes.
-// Supports Dual-CSS, Non-dual CSS, and Non-CSS stabilizer codes (k=1).
+// Supports Dual-CSS, Non-dual CSS, Non-CSS, and GF(4) stabilizer codes (N <= 16).
 
 import { QECCMath } from "./qecc-math.js";
 import { QECCBlockModal } from "./qecc-block-modal.js";
@@ -23,14 +23,14 @@ class QECCSimulator extends UIComponent {
       analysisResult: null,     // last successful analysis output
       activeBlock: null,        // pipeline block currently highlighted
     };
-    this.handleAnalyze        = this.handleAnalyze.bind(this);
-    this.handleBlockClick     = this.handleBlockClick.bind(this);
-    this.handleFormatToggle   = this.handleFormatToggle.bind(this);
-    this.handlePresetLoad     = this.handlePresetLoad.bind(this);
-    this.handleHxInput        = this.handleHxInput.bind(this);
-    this.handleClear          = this.handleClear.bind(this);
-    this._onDocClick          = null;
-    this._onToolClosed        = null;
+    this.handleAnalyze = this.handleAnalyze.bind(this);
+    this.handleBlockClick = this.handleBlockClick.bind(this);
+    this.handleFormatToggle = this.handleFormatToggle.bind(this);
+    this.handlePresetLoad = this.handlePresetLoad.bind(this);
+    this.handleHxInput = this.handleHxInput.bind(this);
+    this.handleClear = this.handleClear.bind(this);
+    this._onDocClick = null;
+    this._onToolClosed = null;
   }
 
   // Detach document and modal close listeners
@@ -47,7 +47,6 @@ class QECCSimulator extends UIComponent {
 
   // Render the UI HTML template.
   template() {
-    const types = Object.values(QECCMath.CODE_TYPES);
     const isDualCSS = this.state.codeType === "dual-css";
 
     return `
@@ -343,23 +342,23 @@ class QECCSimulator extends UIComponent {
   // Get references to DOM elements.
   bindElements() {
     this.elements = {
-      analyzeBtn:    this.container.querySelector("#qecc-analyze"),
-      clearBtn:      this.container.querySelector("#qecc-clear"),
-      paramsBlock:   this.container.querySelector("#qecc-params-block"),
-      syndromeBody:  this.container.querySelector("#qecc-syndrome-body"),
+      analyzeBtn: this.container.querySelector("#qecc-analyze"),
+      clearBtn: this.container.querySelector("#qecc-clear"),
+      paramsBlock: this.container.querySelector("#qecc-params-block"),
+      syndromeBody: this.container.querySelector("#qecc-syndrome-body"),
       generatorBody: this.container.querySelector("#qecc-generator-body"),
-      hInput:        this.container.querySelector("#qecc-h"),
-      hxInput:       document.getElementById("qecc-hx"),
-      hzInput:       document.getElementById("qecc-hz"),
-      hintEl:        document.getElementById("qecc-matrix-hint"),
-      hWrapper:      this.container.querySelector("#qecc-h-wrapper"),
-      hxWrapper:     this.container.querySelector("#qecc-hx-wrapper"),
-      hzWrapper:     this.container.querySelector("#qecc-hz-wrapper"),
-      presetMenu:    this.container.querySelector("#qecc-preset-menu"),
-      exportBtn:     this.container.querySelector("#qecc-export-btn"),
-      exportMenu:    this.container.querySelector("#qecc-export-menu"),
-      exportQiskit:  this.container.querySelector("#qecc-export-qiskit"),
-      exportCirq:    this.container.querySelector("#qecc-export-cirq"),
+      hInput: this.container.querySelector("#qecc-h"),
+      hxInput: document.getElementById("qecc-hx"),
+      hzInput: document.getElementById("qecc-hz"),
+      hintEl: document.getElementById("qecc-matrix-hint"),
+      hWrapper: this.container.querySelector("#qecc-h-wrapper"),
+      hxWrapper: this.container.querySelector("#qecc-hx-wrapper"),
+      hzWrapper: this.container.querySelector("#qecc-hz-wrapper"),
+      presetMenu: this.container.querySelector("#qecc-preset-menu"),
+      exportBtn: this.container.querySelector("#qecc-export-btn"),
+      exportMenu: this.container.querySelector("#qecc-export-menu"),
+      exportQiskit: this.container.querySelector("#qecc-export-qiskit"),
+      exportCirq: this.container.querySelector("#qecc-export-cirq"),
     };
   }
 
@@ -609,30 +608,27 @@ class QECCSimulator extends UIComponent {
     }
   }
 
-  // Loads a predefined quantum error correction code from the preset dropdown menu.
+  // Load a predefined quantum error correction code from the preset dropdown menu.
   handlePresetLoad(e) {
     const presetId = e.currentTarget.dataset.preset;
-    const preset   = QECCMath.PRESETS[presetId];
+    const preset = QECCMath.PRESETS[presetId];
     if (!preset) return;
 
-    // Close the dropdown
     this.elements.presetMenu?.classList.remove("show");
-
-    // Push the URL state and re-initialize
-    window.history.replaceState({}, '', `${window.location.pathname}?${preset.query}`);
+    window.history.replaceState({}, "", `${window.location.pathname}?${preset.query}`);
     QECCSerializer.initFromURL(this, QECCMath);
     UI.showToast(`Loaded preset: ${preset.name}`);
   }
 
-  // Clears the input fields, results, and URL state.
+  // Clear the input fields, results, and URL state.
   handleClear() {
-    if (this.elements.hInput)  this.elements.hInput.value  = "";
+    if (this.elements.hInput) this.elements.hInput.value = "";
     if (this.elements.hxInput) this.elements.hxInput.value = "";
     if (this.elements.hzInput) this.elements.hzInput.value = "";
     this.state.analysisResult = null;
     this._clearResults();
     this._clearError();
-    window.history.replaceState({}, '', window.location.pathname);
+    window.history.replaceState({}, "", window.location.pathname);
     UI.showToast("Inputs cleared");
   }
 
@@ -721,8 +717,8 @@ class QECCSimulator extends UIComponent {
     const { Hx, Hz } = codeTypeDef.buildPCM(matrices);
     const n = Hx[0].length;
 
-    if (n > 16) {
-      this._showError(`n = ${n} exceeds the maximum supported value of n ≤ 16.`);
+    if (n > QECCMath.MAX_QUBITS) {
+      this._showError(`N = ${n} exceeds the maximum supported value of N ≤ ${QECCMath.MAX_QUBITS}.`);
       return;
     }
 
@@ -730,22 +726,20 @@ class QECCSimulator extends UIComponent {
     const { K, r } = QECCMath.computeNKr(Hx, Hz);
     const k = K;
 
-    // RREF for encoder
+    // RREF basis for distance solver
     const fullH = Hx.map((row, i) => [...row, ...Hz[i]]);
     const { rref } = QECCMath.rrefGF2(fullH);
-    const HxRref = rref.map((row) => row.slice(0, n));
-    const HzRref = rref.map((row) => row.slice(n));
 
     // Logical operators and circuit descriptors
     const sf = QECCMath.toStandardForm(Hx, Hz);
     const { X_bar: xBar, Z_bar: zBar, X_bar_st: xBarSt, Z_bar_st: zBarSt } = QECCMath.deriveLogicals(sf.blocks, sf.r, sf.s, sf.K, sf.N, sf.colPerm);
     const encoderCircuit = QECCMath.describeEncoderCircuit(n, k, sf.r, sf.s, sf.blocks.E2, sf.hx_st, sf.hz_st, sf.colPerm, sf.xSigns, sf.zSigns);
-    const stabCircuit    = QECCMath.describeStabilizerCircuit(n, k, Hx, Hz);
+    const stabCircuit = QECCMath.describeStabilizerCircuit(n, k, Hx, Hz);
 
     // Syndrome LUT and distance
     const { lut, hasDegeneracy } = QECCMath.buildSyndromeLUT(Hx, Hz);
     const canCorrect = QECCMath.checkSingleErrorCorrection(lut, hasDegeneracy);
-    const d          = QECCMath.computeDistance(rref, xBar, zBar);
+    const d = QECCMath.computeDistance(rref, xBar, zBar);
 
     // Permuted PCM if column permutation was required
     const isPermuted = sf.colPerm.some((c, i) => c !== i);
@@ -761,30 +755,28 @@ class QECCSimulator extends UIComponent {
     }
   }
 
-  // Opens the sub-modal for a specific pipeline block.
+  // Open the sub-modal for a specific pipeline block.
   handleBlockClick(e) {
     const blockId = e.currentTarget.dataset.block;
-    const result  = this.state.analysisResult;
+    const result = this.state.analysisResult;
 
-    // Highlight the clicked block
     this.container.querySelectorAll(".qecc-pipe-block").forEach((b) => b.classList.remove("active"));
     e.currentTarget.classList.add("active");
     this.state.activeBlock = blockId;
 
-    // Build data payload for the modal
     const data = result ? {
-      Hx:            result.Hx,
-      Hz:            result.Hz,
-      n:             result.n,
-      k:             result.k,
-      d:             result.d,
-      r:             result.r,
+      Hx: result.Hx,
+      Hz: result.Hz,
+      n: result.n,
+      k: result.k,
+      d: result.d,
+      r: result.r,
       encoderCircuit: result.encoderCircuit,
-      stabCircuit:   result.stabCircuit,
-      colPerm:       result.colPerm,
-      lut:           result.lut,
+      stabCircuit: result.stabCircuit,
+      colPerm: result.colPerm,
+      lut: result.lut,
       hasDegeneracy: result.hasDegeneracy,
-      canCorrect:    result.canCorrect,
+      canCorrect: result.canCorrect,
     } : {};
 
     QECCBlockModal.open(blockId, data, () => {
@@ -795,11 +787,11 @@ class QECCSimulator extends UIComponent {
 
   // Internal Helpers
 
-  // Locks or unlocks the Hz textarea based on the dual-CSS code type.
+  // Lock or unlock the Hz textarea based on the dual-CSS code type.
   _updateHzLock() {
     const { hzInput, hintEl, hxInput, hInput, analyzeBtn } = this.elements;
     const codeType = this.state.codeType;
-    const hasType  = !!codeType;
+    const hasType = !!codeType;
     const isDualCSS = codeType === "dual-css";
 
     if (hInput) {
@@ -838,7 +830,7 @@ class QECCSimulator extends UIComponent {
     if (hintEl) {
       hintEl.classList.remove("error");
       if (hasType) {
-        hintEl.textContent = "Stabilizers must commute. Ensure sympletic inner product is zero.";
+        hintEl.textContent = "Stabilizers must commute. Ensure symplectic inner product is zero.";
       } else {
         hintEl.textContent = "Select a code type to enter your matrix.";
       }
@@ -849,28 +841,26 @@ class QECCSimulator extends UIComponent {
 
   // Render Helpers
 
-  // Switches the active results tab and updates the UI state.
+  // Switch the active results tab and update panel visibility.
   _switchTab(tabName) {
     this.container.querySelectorAll(".qecc-tab").forEach((t) => {
       t.classList.toggle("active", t.dataset.tab === tabName);
     });
     const { syndromeBody, generatorBody } = this.elements;
-    if (syndromeBody)  syndromeBody.classList.toggle("hidden",  tabName !== "syndrome");
+    if (syndromeBody) syndromeBody.classList.toggle("hidden", tabName !== "syndrome");
     if (generatorBody) generatorBody.classList.toggle("hidden", tabName !== "generator");
   }
 
-  // Renders the quantum error correction analysis results into the DOM.
+  // Render pipeline state, code params, and both results tabs.
   _renderResults() {
     const result = this.state.analysisResult;
     if (!result) return;
 
-    // Unlock pipe blocks
     this.container.querySelectorAll(".qecc-pipe-block").forEach((b) => b.removeAttribute("disabled"));
 
-    // Params block (N / K / d / r)
     const pb = this.elements.paramsBlock;
     if (pb) {
-      const codeTitle = `[[${result.n}, ${result.k}, ${result.d}]] Quantum Codes`;
+      const codeTitle = `[[${result.n}, ${result.k}, ${result.d}]] Quantum Code`;
       pb.innerHTML = `
         <div class="qecc-params-title">${codeTitle}</div>
         <div class="qecc-params-row">
@@ -895,86 +885,95 @@ class QECCSimulator extends UIComponent {
       pb.classList.remove("hidden");
     }
 
-    // Syndrome list
-    if (this.elements.syndromeBody) {
-      let html = "<div class=\"qecc-list\">";
-      result.lut.forEach((entry, idx) => {
-        let statusCls = "qecc-status--non-degenerate";
-        let statusText = "Non-degenerate";
-        let statusTitle = "Unique syndrome — unambiguously correctable";
-        if (entry.status === "ambiguous" || entry.isCorrectable === false) {
-          statusCls = "qecc-status--uncorrectable";
-          statusText = "Uncorrectable";
-          statusTitle = entry.degeneracy
-            ? `Collides with logically distinct error (${entry.degeneracy}; E₁E₂ ∉ S) — cannot correct`
-            : "Collides with logically distinct error (E₁E₂ ∉ S) — cannot correct";
-        } else if (entry.status === "degenerate" || entry.degeneracy !== null) {
-          statusCls = "qecc-status--degenerate";
-          statusText = "Degenerate";
-          statusTitle = entry.degeneracy
-            ? `Shares syndrome with stabilizer-equivalent error (${entry.degeneracy}; E₁E₂ ∈ S) — still correctable`
-            : "Shares syndrome with stabilizer-equivalent error (E₁E₂ ∈ S) — still correctable";
-        }
-        html += `
-          <div class="qecc-list-row">
-            <span class="qecc-list-idx">${idx + 1}.</span>
-            <span class="qecc-list-syndrome">${entry.syndromeStr}</span>
-            <span class="qecc-list-error">${entry.label}</span>
-            <span class="qecc-list-status ${statusCls}" title="${statusTitle}">${statusText}</span>
-          </div>
-        `;
-      });
-      html += "</div>";
-      this.elements.syndromeBody.innerHTML = html;
-    }
-
-    // Generator list
-    if (this.elements.generatorBody) {
-      const { generators } = QECCMath.describeStabilizerCircuit(
-        result.n, result.k, result.Hx, result.Hz
-      );
-      
-      const renderLogical = (sympMat, symbol) => {
-        if (!sympMat) return [];
-        return sympMat.map((row, i) => {
-          let chars = "";
-          for (let j = 0; j < result.n; j++) {
-            const x = row[j], z = row[result.n + j];
-            if (x === 1 && z === 1) chars += "Y";
-            else if (x === 1)       chars += "X";
-            else if (z === 1)       chars += "Z";
-            else                    chars += "I";
-          }
-          return { label: `\\bar{${symbol}}_{${i + 1}}`, pauliStr: chars };
-        });
-      };
-
-      const xLogicals = renderLogical(result.xBar, "X");
-      const zLogicals = renderLogical(result.zBar, "Z");
-      
-      // Generators have label g1, g2, etc. We want KaTeX for them too: `g_{1}`
-      const allOps = [
-        ...generators.map(g => ({ label: `g_{${g.index}}`, pauliStr: g.pauliStr })),
-        ...xLogicals,
-        ...zLogicals
-      ];
-
-      let html = "<div class=\"qecc-list\">";
-      allOps.forEach((op, idx) => {
-        html += `
-          <div class="qecc-list-row">
-            <span class="qecc-list-idx">${idx + 1}.</span>
-            <span class="qecc-list-gen-label">${GateMath.toHTML(op.label)}</span>
-            <span class="qecc-list-error">${op.pauliStr}</span>
-          </div>
-        `;
-      });
-      html += "</div>";
-      this.elements.generatorBody.innerHTML = html;
-    }
-
-    // Default to syndrome tab
+    this._renderSyndromeTab();
+    this._renderGeneratorTab();
     this._switchTab("syndrome");
+  }
+
+  // Render Tab 1 (Syndrome): single-qubit (t=1) lookup table.
+  _renderSyndromeTab() {
+    const result = this.state.analysisResult;
+    const body = this.elements.syndromeBody;
+    if (!result || !body) return;
+
+    let html = `<div class="qecc-list">`;
+    result.lut.forEach((entry, idx) => {
+      let statusCls = "qecc-status--non-degenerate";
+      let statusText = "Non-degenerate";
+      let statusTitle = "Unique syndrome — unambiguously correctable";
+      if (entry.status === "uncorrectable" || entry.isCorrectable === false) {
+        statusCls = "qecc-status--uncorrectable";
+        statusText = "Uncorrectable";
+        statusTitle = entry.degeneracy
+          ? `Collides with logically distinct error (${entry.degeneracy}; E₁E₂ ∉ S) — cannot correct`
+          : "Collides with logically distinct error (E₁E₂ ∉ S) — cannot correct";
+      } else if (entry.status === "degenerate" || entry.degeneracy !== null) {
+        statusCls = "qecc-status--degenerate";
+        statusText = "Degenerate";
+        statusTitle = entry.degeneracy
+          ? `Shares syndrome with stabilizer-equivalent error (${entry.degeneracy}; E₁E₂ ∈ S) — still correctable`
+          : "Shares syndrome with stabilizer-equivalent error (E₁E₂ ∈ S) — still correctable";
+      }
+      html += `
+        <div class="qecc-list-row">
+          <span class="qecc-list-idx">${idx + 1}.</span>
+          <span class="qecc-list-syndrome">${entry.syndromeStr}</span>
+          <span class="qecc-list-error">${entry.label}</span>
+          <span class="qecc-list-status ${statusCls}" title="${statusTitle}">${statusText}</span>
+        </div>
+      `;
+    });
+    html += "</div>";
+    body.innerHTML = html;
+  }
+
+  // Render Tab 2 (Generator): stabilizer generators and logical operators.
+  _renderGeneratorTab() {
+    const result = this.state.analysisResult;
+    const body = this.elements.generatorBody;
+    if (!result || !body) return;
+
+    const { generators } = QECCMath.describeStabilizerCircuit(
+      result.n,
+      result.k,
+      result.Hx,
+      result.Hz,
+    );
+
+    const renderLogical = (sympMat, symbol) => {
+      if (!sympMat) return [];
+      return sympMat.map((row, i) => {
+        let chars = "";
+        for (let j = 0; j < result.n; j++) {
+          const x = row[j];
+          const z = row[result.n + j];
+          if (x === 1 && z === 1) chars += "Y";
+          else if (x === 1) chars += "X";
+          else if (z === 1) chars += "Z";
+          else chars += "I";
+        }
+        return { label: `\\bar{${symbol}}_{${i + 1}}`, pauliStr: chars };
+      });
+    };
+
+    const allOps = [
+      ...generators.map((g) => ({ label: `g_{${g.index}}`, pauliStr: g.pauliStr })),
+      ...renderLogical(result.xBar, "X"),
+      ...renderLogical(result.zBar, "Z"),
+    ];
+
+    let html = `<div class="qecc-list">`;
+    allOps.forEach((op, idx) => {
+      html += `
+        <div class="qecc-list-row">
+          <span class="qecc-list-idx">${idx + 1}.</span>
+          <span class="qecc-list-gen-label">${GateMath.toHTML(op.label)}</span>
+          <span class="qecc-list-error">${op.pauliStr}</span>
+        </div>
+      `;
+    });
+    html += "</div>";
+    body.innerHTML = html;
   }
 
   // Clears the rendered analysis results and resets the pipeline UI.

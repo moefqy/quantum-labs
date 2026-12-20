@@ -7,57 +7,191 @@ import { exportQeccQiskit } from "../assets/js/core/exporters/qecc-qiskit-export
 import { exportQeccCirq } from "../assets/js/core/exporters/qecc-cirq-exporter.js";
 import { createTestSuite, expect } from "./helpers.js";
 
+// Build binary symplectic { Hx, Hz } matrices from a QECC preset ID.
+function buildPCM(pid) {
+  const preset = QECCMath.PRESETS[pid];
+  const params = new URLSearchParams(preset.query);
+  const pcm = params.get("pcm");
+  const type = params.get("type");
+  if (pcm === "gf4") {
+    const G = QECCMath.parseMatrix(decodeURIComponent(params.get("h").replace(/\+/g, " ")));
+    return QECCMath.gf4ToSymplectic(G);
+  }
+  const hxR = QECCMath.parseMatrix(decodeURIComponent(params.get("hx").replace(/\+/g, " ")));
+  if (type === "nondual-css") {
+    const hzR = QECCMath.parseMatrix(decodeURIComponent(params.get("hz").replace(/\+/g, " ")));
+    return QECCMath.CODE_TYPES["nondual-css"].buildPCM([hxR, hzR]);
+  }
+  if (type === "dual-css") {
+    return QECCMath.CODE_TYPES["dual-css"].buildPCM([hxR]);
+  }
+  const hzR = QECCMath.parseMatrix(decodeURIComponent(params.get("hz").replace(/\+/g, " ")));
+  return { Hx: hxR, Hz: hzR };
+}
+
+// Run full algebraic analysis (parameters, standard form, logicals, distance) on a QECC preset.
+function fullPreset(pid) {
+  const { Hx, Hz } = buildPCM(pid);
+  const { N, K } = QECCMath.computeNKr(Hx, Hz);
+  const sf = QECCMath.toStandardForm(Hx, Hz);
+  const { X_bar, Z_bar } = QECCMath.deriveLogicals(sf.blocks, sf.r, sf.s, sf.K, sf.N, sf.colPerm);
+  const H_sym = QECCMath.buildSymplectic(Hx, Hz);
+  const d = QECCMath.computeDistance(H_sym, X_bar, Z_bar);
+  return { N, K, d, Hx, Hz, X_bar, Z_bar, sf };
+}
+
+// Check that every symplectic row of L commutes with every stabilizer row of [Hx | Hz].
+function checkCommute(L, Hx, Hz) {
+  const N = Hx[0].length;
+  const Lx = L.map((r) => r.slice(0, N));
+  const Lz = L.map((r) => r.slice(N));
+  return QECCMath.isZero(
+    QECCMath.add(
+      QECCMath.mul(Lx, QECCMath.transpose(Hz)),
+      QECCMath.mul(Lz, QECCMath.transpose(Hx)),
+    ),
+  );
+}
+
+// Check that corresponding pairs (X_bar[i], Z_bar[i]) anticommute (SIP = 1).
+function checkAnticommute(X_bar, Z_bar, N) {
+  return X_bar.every((xRow, i) => {
+    const zRow = Z_bar[i];
+    let sip = 0;
+    for (let j = 0; j < N; j++) {
+      sip ^= (xRow[j] & zRow[j + N]) ^ (xRow[j + N] & zRow[j]);
+    }
+    return sip === 1;
+  });
+}
+
+// Simulate describeEncoderCircuit on |0...0> using exact complex statevector arithmetic.
+function simulateEncoderKet0(enc) {
+  const dim = 1 << enc.n;
+  const re = new Float64Array(dim);
+  const im = new Float64Array(dim);
+  re[0] = 1;
+  const invSqrt2 = Math.SQRT1_2;
+
+  const applyX = (q) => {
+    const bit = 1 << (enc.n - 1 - q);
+    for (let i = 0; i < dim; i++) {
+      if ((i & bit) === 0) {
+        const j = i | bit;
+        [re[i], re[j]] = [re[j], re[i]];
+        [im[i], im[j]] = [im[j], im[i]];
+      }
+    }
+  };
+  const applyH = (q) => {
+    const bit = 1 << (enc.n - 1 - q);
+    for (let i = 0; i < dim; i++) {
+      if ((i & bit) === 0) {
+        const j = i | bit;
+        const r0 = re[i];
+        const i0 = im[i];
+        const r1 = re[j];
+        const i1 = im[j];
+        re[i] = (r0 + r1) * invSqrt2;
+        im[i] = (i0 + i1) * invSqrt2;
+        re[j] = (r0 - r1) * invSqrt2;
+        im[j] = (i0 - i1) * invSqrt2;
+      }
+    }
+  };
+  const applyS = (q) => {
+    const bit = 1 << (enc.n - 1 - q);
+    for (let i = 0; i < dim; i++) {
+      if (i & bit) {
+        const r = re[i];
+        const k = im[i];
+        re[i] = -k;
+        im[i] = r;
+      }
+    }
+  };
+  const applyCtrlPauli = (c, t, pauli) => {
+    const cBit = 1 << (enc.n - 1 - c);
+    const tBit = 1 << (enc.n - 1 - t);
+    for (let i = 0; i < dim; i++) {
+      if ((i & cBit) === 0) continue;
+      if (pauli === "Z") {
+        if (i & tBit) {
+          re[i] = -re[i];
+          im[i] = -im[i];
+        }
+      } else if ((i & tBit) === 0) {
+        const j = i | tBit;
+        const r0 = re[i];
+        const i0 = im[i];
+        const r1 = re[j];
+        const i1 = im[j];
+        if (pauli === "X") {
+          re[i] = r1;
+          im[i] = i1;
+          re[j] = r0;
+          im[j] = i0;
+        } else {
+          // Y|0> = i|1>, Y|1> = -i|0>
+          re[i] = i1;
+          im[i] = -r1;
+          re[j] = -i0;
+          im[j] = r0;
+        }
+      }
+    }
+  };
+
+  for (const step of enc.steps) {
+    if (step.type === "X") applyX(step.qubit);
+    else if (step.type === "H") applyH(step.qubit);
+    else if (step.type === "S") applyS(step.qubit);
+    else if (step.type === "MULTI_CTRL") {
+      for (const tgt of step.targets) applyCtrlPauli(step.control, tgt.qubit, tgt.pauli);
+    }
+  }
+  return { re, im };
+}
+
+// Compute exact <psi|P|psi> expectation for a Hermitian Pauli row (hxRow, hzRow).
+function pauliExpectation({ re, im }, hxRow, hzRow) {
+  const n = hxRow.length;
+  const dim = 1 << n;
+  let acc = 0;
+  for (let i = 0; i < dim; i++) {
+    let j = i;
+    let pRe = 1;
+    let pIm = 0;
+    for (let q = 0; q < n; q++) {
+      const x = hxRow[q];
+      const z = hzRow[q];
+      const bit = (i >> (n - 1 - q)) & 1;
+      if (x && z) {
+        j ^= 1 << (n - 1 - q);
+        const nr = bit ? pIm : -pIm;
+        const ni = bit ? -pRe : pRe;
+        pRe = nr;
+        pIm = ni;
+      } else if (x) {
+        j ^= 1 << (n - 1 - q);
+      } else if (z && bit) {
+        pRe = -pRe;
+        pIm = -pIm;
+      }
+    }
+    const br = pRe * re[i] - pIm * im[i];
+    const bi = pRe * im[i] + pIm * re[i];
+    acc += re[j] * br + im[j] * bi;
+  }
+  return acc;
+}
+
+// Run all QECC algebra, encoder, and exporter unit tests.
 export function runQECCTests() {
   const suite = createTestSuite("QECC Tests");
   const { test } = suite;
 
   console.log("\n§ QECC Preset Codes & Parameters");
-
-  function buildPCM(pid) {
-    const preset = QECCMath.PRESETS[pid];
-    const params = new URLSearchParams(preset.query);
-    const pcm = params.get("pcm"),
-      type = params.get("type");
-    if (pcm === "gf4") {
-      const G = QECCMath.parseMatrix(
-        decodeURIComponent(params.get("h").replace(/\+/g, " "))
-      );
-      return QECCMath.gf4ToSymplectic(G);
-    }
-    const hxR = QECCMath.parseMatrix(
-      decodeURIComponent(params.get("hx").replace(/\+/g, " "))
-    );
-    if (type === "nondual-css") {
-      const hzR = QECCMath.parseMatrix(
-        decodeURIComponent(params.get("hz").replace(/\+/g, " "))
-      );
-      return QECCMath.CODE_TYPES["nondual-css"].buildPCM([hxR, hzR]);
-    }
-    if (type === "dual-css") {
-      return QECCMath.CODE_TYPES["dual-css"].buildPCM([hxR]);
-    }
-    const hzR = QECCMath.parseMatrix(
-      decodeURIComponent(params.get("hz").replace(/\+/g, " "))
-    );
-    return { Hx: hxR, Hz: hzR };
-  }
-
-  function fullPreset(pid) {
-    const { Hx, Hz } = buildPCM(pid);
-    const { N, K } = QECCMath.computeNKr(Hx, Hz);
-    const sf = QECCMath.toStandardForm(Hx, Hz);
-    const { X_bar, Z_bar } = QECCMath.deriveLogicals(
-      sf.blocks,
-      sf.r,
-      sf.s,
-      sf.K,
-      sf.N,
-      sf.colPerm
-    );
-    const H_sym = QECCMath.buildSymplectic(Hx, Hz);
-    const d = QECCMath.computeDistance(H_sym, X_bar, Z_bar);
-    return { N, K, d, Hx, Hz, X_bar, Z_bar, sf };
-  }
 
   const expectedCodes = {
     "5-1-3-perfect": { N: 5, K: 1, d: 3 },
@@ -68,41 +202,12 @@ export function runQECCTests() {
 
   for (const [pid, { N, K, d }] of Object.entries(expectedCodes)) {
     const r = fullPreset(pid);
-    test("[[" + N + "," + K + "," + d + "]]: N=" + N, () =>
-      expect(r.N).toBe(N)
-    );
-    test("[[" + N + "," + K + "," + d + "]]: K=" + K, () =>
-      expect(r.K).toBe(K)
-    );
-    test("[[" + N + "," + K + "," + d + "]]: d=" + d + " (computeDistance)", () =>
-      expect(r.d).toBe(d)
-    );
+    test("[[" + N + "," + K + "," + d + "]]: N=" + N, () => expect(r.N).toBe(N));
+    test("[[" + N + "," + K + "," + d + "]]: K=" + K, () => expect(r.K).toBe(K));
+    test("[[" + N + "," + K + "," + d + "]]: d=" + d + " (computeDistance)", () => expect(r.d).toBe(d));
   }
 
   console.log("\n§ QECC Logical Operators Commutativity");
-
-  function checkCommute(L, Hx, Hz) {
-    const N = Hx[0].length;
-    const Lx = L.map((r) => r.slice(0, N));
-    const Lz = L.map((r) => r.slice(N));
-    return QECCMath.isZero(
-      QECCMath.add(
-        QECCMath.mul(Lx, QECCMath.transpose(Hz)),
-        QECCMath.mul(Lz, QECCMath.transpose(Hx))
-      )
-    );
-  }
-
-  function checkAnticommute(X_bar, Z_bar, N) {
-    return X_bar.every((xRow, i) => {
-      const zRow = Z_bar[i];
-      let sip = 0;
-      for (let j = 0; j < N; j++) {
-        sip ^= (xRow[j] & zRow[j + N]) ^ (xRow[j + N] & zRow[j]);
-      }
-      return sip === 1;
-    });
-  }
 
   for (const pid of ["5-1-3-perfect", "7-1-3-steane", "9-1-3-shor"]) {
     const { Hx, Hz, X_bar, Z_bar, sf } = fullPreset(pid);
@@ -138,9 +243,7 @@ export function runQECCTests() {
     const { Hx, Hz } = buildPCM("7-1-3-steane");
     const { lut } = QECCMath.buildSyndromeLUT(Hx, Hz);
     for (const e of lut) {
-      if (/^I+$/.test(e.label)) {
-        continue;
-      }
+      if (/^I+$/.test(e.label)) continue;
       if (e.syndromeStr === "000000") {
         throw new Error("Error " + e.label + " maps to zero syndrome");
       }
@@ -214,9 +317,7 @@ export function runQECCTests() {
 
   test("[[5,1,3]] GF(4) conversion passes SIP check", () => {
     const params = new URLSearchParams(QECCMath.PRESETS["5-1-3-perfect"].query);
-    const G = QECCMath.parseMatrix(
-      decodeURIComponent(params.get("h").replace(/\+/g, " "))
-    );
+    const G = QECCMath.parseMatrix(decodeURIComponent(params.get("h").replace(/\+/g, " ")));
     const { Hx, Hz } = QECCMath.gf4ToSymplectic(G);
     if (!QECCMath.checkSIP(Hx, Hz)) {
       throw new Error("SIP check failed");
@@ -224,109 +325,6 @@ export function runQECCTests() {
   });
 
   console.log("\n§ QECC Signed Standard Form & Encoder Verification");
-
-  // Simulate describeEncoderCircuit on |0...0> using exact complex statevector arithmetic
-  function simulateEncoderKet0(enc) {
-    const dim = 1 << enc.n;
-    const re = new Float64Array(dim);
-    const im = new Float64Array(dim);
-    re[0] = 1;
-    const invSqrt2 = Math.SQRT1_2;
-
-    const applyX = (q) => {
-      const bit = 1 << (enc.n - 1 - q);
-      for (let i = 0; i < dim; i++) {
-        if ((i & bit) === 0) {
-          const j = i | bit;
-          [re[i], re[j]] = [re[j], re[i]];
-          [im[i], im[j]] = [im[j], im[i]];
-        }
-      }
-    };
-    const applyH = (q) => {
-      const bit = 1 << (enc.n - 1 - q);
-      for (let i = 0; i < dim; i++) {
-        if ((i & bit) === 0) {
-          const j = i | bit;
-          const r0 = re[i], i0 = im[i], r1 = re[j], i1 = im[j];
-          re[i] = (r0 + r1) * invSqrt2;
-          im[i] = (i0 + i1) * invSqrt2;
-          re[j] = (r0 - r1) * invSqrt2;
-          im[j] = (i0 - i1) * invSqrt2;
-        }
-      }
-    };
-    const applyS = (q) => {
-      const bit = 1 << (enc.n - 1 - q);
-      for (let i = 0; i < dim; i++) {
-        if (i & bit) {
-          const r = re[i], k = im[i];
-          re[i] = -k;
-          im[i] = r;
-        }
-      }
-    };
-    const applyCtrlPauli = (c, t, pauli) => {
-      const cBit = 1 << (enc.n - 1 - c);
-      const tBit = 1 << (enc.n - 1 - t);
-      for (let i = 0; i < dim; i++) {
-        if ((i & cBit) === 0) continue;
-        if (pauli === "Z") {
-          if (i & tBit) { re[i] = -re[i]; im[i] = -im[i]; }
-        } else if ((i & tBit) === 0) {
-          const j = i | tBit;
-          const r0 = re[i], i0 = im[i], r1 = re[j], i1 = im[j];
-          if (pauli === "X") {
-            re[i] = r1; im[i] = i1; re[j] = r0; im[j] = i0;
-          } else {
-            // Y|0> = i|1>, Y|1> = -i|0>
-            re[i] = i1; im[i] = -r1; re[j] = -i0; im[j] = r0;
-          }
-        }
-      }
-    };
-
-    for (const step of enc.steps) {
-      if (step.type === "X") applyX(step.qubit);
-      else if (step.type === "H") applyH(step.qubit);
-      else if (step.type === "S") applyS(step.qubit);
-      else if (step.type === "MULTI_CTRL") {
-        for (const tgt of step.targets) applyCtrlPauli(step.control, tgt.qubit, tgt.pauli);
-      }
-    }
-    return { re, im };
-  }
-
-  // Exact <psi|P|psi> expectation for Hermitian Pauli row (hxRow, hzRow)
-  function pauliExpectation({ re, im }, hxRow, hzRow) {
-    const n = hxRow.length;
-    const dim = 1 << n;
-    let acc = 0;
-    for (let i = 0; i < dim; i++) {
-      let j = i;
-      let pRe = 1, pIm = 0;
-      for (let q = 0; q < n; q++) {
-        const x = hxRow[q], z = hzRow[q];
-        const bit = (i >> (n - 1 - q)) & 1;
-        if (x && z) {
-          j ^= 1 << (n - 1 - q);
-          // Y|0> = i|1>, Y|1> = -i|0>
-          const nr = bit ? pIm : -pIm;
-          const ni = bit ? -pRe : pRe;
-          pRe = nr; pIm = ni;
-        } else if (x) {
-          j ^= 1 << (n - 1 - q);
-        } else if (z && bit) {
-          pRe = -pRe; pIm = -pIm;
-        }
-      }
-      // <j|psi>* · (p · <i|psi>) real part
-      const br = pRe * re[i] - pIm * im[i];
-      const bi = pRe * im[i] + pIm * re[i];
-      acc += re[j] * br + im[j] * bi;
-    }
-    return acc;
-  }
 
   test("pauliMulPhase: XX · YY = -ZZ (phase = 2)", () => {
     expect(QECCMath.pauliMulPhase([1, 1], [0, 0], [1, 1], [1, 1])).toBe(2);
@@ -386,11 +384,12 @@ export function runQECCTests() {
     const { lut, hasDegeneracy } = QECCMath.buildSyndromeLUT(Hx, Hz);
     expect(d).toBe(2);
     expect(QECCMath.checkSingleErrorCorrection(lut, hasDegeneracy)).toBe(false);
+    expect(lut.some((e) => e.status === "uncorrectable")).toBe(true);
   });
 
   test("Fast Path 2 computeDistance: [[15,7,3]] Hamming CSS (2K+r=22) and [[16,14,2]] CSS", () => {
     const H15 = Array.from({ length: 4 }, (_, b) =>
-      Array.from({ length: 15 }, (_, c) => ((c + 1) >> b) & 1)
+      Array.from({ length: 15 }, (_, c) => ((c + 1) >> b) & 1),
     );
     const { Hx: hx15, Hz: hz15 } = QECCMath.CODE_TYPES["dual-css"].buildPCM([H15]);
     const sf15 = QECCMath.toStandardForm(hx15, hz15);
@@ -411,9 +410,20 @@ export function runQECCTests() {
     const sf = QECCMath.toStandardForm(redHx, redHz);
     const log = QECCMath.deriveLogicals(sf.blocks, sf.r, sf.s, sf.K, sf.N, sf.colPerm);
     const payload = {
-      n: 5, k: 1, r: 4, r_sf: sf.r, Hx: redHx, Hz: redHz,
-      permHx: redHx, permHz: redHz, isPermuted: false, colPerm: sf.colPerm,
-      xBar: log.X_bar, zBar: log.Z_bar, xBarSt: log.X_bar_st, zBarSt: log.Z_bar_st,
+      n: 5,
+      k: 1,
+      r: 4,
+      r_sf: sf.r,
+      Hx: redHx,
+      Hz: redHz,
+      permHx: redHx,
+      permHz: redHz,
+      isPermuted: false,
+      colPerm: sf.colPerm,
+      xBar: log.X_bar,
+      zBar: log.Z_bar,
+      xBarSt: log.X_bar_st,
+      zBarSt: log.Z_bar_st,
     };
     const qiskit = exportQeccQiskit(payload);
     const cirq = exportQeccCirq(payload);

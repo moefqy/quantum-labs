@@ -64,7 +64,7 @@ export function runQLDPCTests() {
 
   const expectedHGP = {
     "hgp-13-surface": { n: 13, k: 1, d: 3 },
-    "hgp-18-toric":   { n: 18, k: 2, d: 3 },
+    "hgp-18-toric": { n: 18, k: 2, d: 3 },
   };
 
   for (const [id, exp] of Object.entries(expectedHGP)) {
@@ -82,7 +82,7 @@ export function runQLDPCTests() {
   console.log("\n§ qLDPC Bivariate Bicycle (BB) Presets");
 
   const expectedBB = {
-    "bb-72-ibm":    { n: 72, k: 12, d: 6, dExact: true, dX: 6, dZ: 6, lb: 6, wc: 6 },
+    "bb-72-ibm": { n: 72, k: 12, d: 6, dExact: true, dX: 6, dZ: 6, lb: 6, wc: 6 },
     "bb-144-gross": { n: 144, k: 12, d: "≤12", dExact: false, dX: 12, dZ: 12, lb: 6, wc: 6 },
   };
 
