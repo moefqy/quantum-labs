@@ -101,8 +101,6 @@ export const CircuitEditor = (() => {
             inner.className = "placed-gate";
             inner.textContent = ptrState.gate;
             ghost.appendChild(inner);
-            ghost.style.position = "fixed";
-            ghost.style.pointerEvents = "none"; // must be none so elementFromPoint sees through it
             ghost.style.left = `${e.clientX - 22}px`;
             ghost.style.top = `${e.clientY - 22}px`;
             document.body.appendChild(ghost);
@@ -330,16 +328,13 @@ export const CircuitEditor = (() => {
             // Create ghost by cloning the actual gate element
             const ghost = gateEl.cloneNode(true);
             ghost.classList.add("drag-ghost");
-            ghost.style.position = "fixed";
-            ghost.style.pointerEvents = "none";
             ghost.style.left = `${e.clientX - 22}px`; // roughly center it
             ghost.style.top = `${e.clientY - 22}px`;
-            ghost.style.zIndex = "1000"; // ensure it's on top
             document.body.appendChild(ghost);
             ptrState.ghost = ghost;
 
             // Hide the original gate visually while dragging
-            gateEl.style.opacity = "0.2";
+            gateEl.classList.add("is-dragging");
 
             gridContainer.querySelectorAll(".ql-drop-zone").forEach((s) => {
               if (!s.querySelector(".ql-placed-gate")) {
@@ -381,7 +376,7 @@ export const CircuitEditor = (() => {
           const state = ptrState;
           ptrState = null;
           
-          gateEl.style.opacity = ""; // restore opacity
+          gateEl.classList.remove("is-dragging"); // restore opacity
 
           if (!state.dragging) {
             // Was just a click. Dispatch synthetic click so param popover or selection works on touch devices.
@@ -418,7 +413,7 @@ export const CircuitEditor = (() => {
           if (ptrState.ghost) {
             ptrState.ghost.remove();
           }
-          gateEl.style.opacity = "";
+          gateEl.classList.remove("is-dragging");
           clearDropHighlights();
           ptrState = null;
         };

@@ -9,6 +9,10 @@
   min-height: 100%;
   padding: var(--sp-6);
 }
+.circuit-board.is-exporting {
+  min-width: max-content;
+  min-height: auto;
+}
 
 /* Qubit Row */
 .qubit-row {
@@ -161,8 +165,8 @@
 
 @keyframes pulsePending {
   0% { box-shadow: 0 0 0 0 var(--ember-40); }
-  70% { box-shadow: 0 0 0 10px rgba(0, 0, 0, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+  70% { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
 }
 
 /* Placed Gate */
@@ -176,9 +180,9 @@
   font-family: var(--font-mono);
   font-size: var(--text-md);
   font-weight: 700;
-  color: var(--graphite);
-  background: var(--bone);
-  border: 1px solid var(--graphite);
+  color: var(--bone);
+  background: var(--graphite);
+  border: 1px solid var(--wire-light);
   border-radius: 0;
   transition: all var(--duration-fast) var(--ease-out);
   cursor: pointer;
@@ -199,9 +203,23 @@
 }
 .placed-gate.selected {
   color: var(--on-accent);
-  background: var(--ember);
+  background: var(--ember-fill);
   transform: scale(1.05);
-  border-color: var(--flame);
+  border-color: var(--ember);
+}
+.placed-gate.is-dragging {
+  opacity: 0.2;
+}
+.span-gate-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.span-gate-overlay {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Param badge on parametric gates */
@@ -264,7 +282,7 @@
 
 /* Edit Param Btn */
 .edit-param-btn:hover {
-  background: var(--ember);
+  background: var(--ember-fill);
   color: var(--on-accent);
   border-color: var(--ember);
 }
@@ -428,9 +446,9 @@
 
 /* Generic text box target (e.g. CP phase box, CY gate) */
 .placed-gate.multi-gate.box-target {
-  color: var(--graphite) !important;
-  background: var(--bone);
-  border: 1px solid var(--graphite);
+  color: var(--bone) !important;
+  background: var(--graphite);
+  border: 1px solid var(--wire-light);
 }
 
 /* Placed Gate */
@@ -466,8 +484,8 @@
 .placed-gate.multi-gate.box-target.selected,
 .placed-gate.multi-gate.cz-target.selected {
   color: var(--on-accent) !important;
-  background: var(--ember);
-  border-color: var(--flame);
+  background: var(--ember-fill);
+  border-color: var(--ember);
 }
 
 /* M cbit slot — keep fully transparent, only the indicator dot is visible */
@@ -673,7 +691,7 @@
     90deg,
     transparent 0%,
     var(--white-02) 40%,
-    var(--ember-dim, rgba(196, 75, 43, 0.12)) 50%,
+    var(--ember-12) 50%,
     var(--white-02) 60%,
     transparent 100%
   );
@@ -1269,6 +1287,9 @@
 .context-menu-item.danger {
   color: var(--danger);
 }
+.context-menu-item.hidden {
+  display: none;
+}
 .context-menu-item svg {
   width: 14px;
   height: 14px;
@@ -1303,7 +1324,7 @@
 /* Export Backdrop */
 .export-backdrop {
   position: absolute;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--backdrop);
   inset: 0;
 }
 
@@ -1395,10 +1416,6 @@
 }
 
 /* Light theme */
-[data-theme="light"] .export-backdrop {
-  background: rgba(0, 0, 0, 0.35);
-}
-
 /* Export Dialog */
 [data-theme="light"] .export-dialog {
   box-shadow: var(--shadow-xl);

@@ -9,74 +9,91 @@
   box-sizing: border-box;
 }
 
-/* Tokens */
+/* Tokens (Dark Mode — Cool Obsidian Zinc paired with terracotta accent) */
 :root {
-  /* Colors */
-  --obsidian: #0A0A0A;
-  --carbon: #141414;
-  --graphite: #1E1E1E;
-  --steel: #252525;
-  --ember: #C44B2B;
-  --flame: #E05A35;
-  --molten: #FF6B42;
-  --bone: #F5F0EB;
-  --chalk: #D4CFC9;
-  --ash: #8A8A8A;
-  --smoke: #5A5A5A;
-  --wire: #2A2A2A;
-  --wire-light: #383838;
-  --success: #2ECC71;
-  --warning: #F39C12;
-  --danger: #E74C3C;
-  --info: #3498DB;
+  /* Surface elevation ladder */
+  --obsidian: #0F1115;
+  --carbon: #161920;
+  --graphite: #1E222B;
+  --steel: #272C37;
+
+  /* Brand accent (lifted for dark-surface contrast; --ember-fill for solid buttons) */
+  --ember: #EE6B43;
+  --ember-fill: #CC4D29;
+  --ember-fill-hover: #DF5D37;
+  --flame: #F6825E;
+  --molten: #FF9876;
+
+  /* 4-tier cool zinc ink hierarchy (all WCAG AA+ on surfaces) */
+  --bone: #F1F5F9;
+  --chalk: #CBD5E1;
+  --ash: #94A3B8;
+  --smoke: #78859A;
+
+  /* Structural hairlines & circuit wires */
+  --wire: #282E3A;
+  --wire-light: #3B4354;
+
+  /* Harmonized semantic status colors */
+  --success: #34D399;
+  --warning: #FBBF24;
+  --danger: #F87171;
+  --info: #60A5FA;
 
   --glow-ember: 0 0 0 transparent;
   --glow-ember-strong: 0 0 0 transparent;
   --glow-molten: 0 0 0 transparent;
 
   /* Ember alpha variants — use these instead of hardcoded rgba() */
-  --ember-05: rgba(196, 75, 43, 0.05);
-  --ember-06: rgba(196, 75, 43, 0.06);
-  --ember-08: rgba(196, 75, 43, 0.08);
-  --ember-10: rgba(196, 75, 43, 0.10);
-  --ember-12: rgba(196, 75, 43, 0.12);
-  --ember-15: rgba(196, 75, 43, 0.15);
-  --ember-20: rgba(196, 75, 43, 0.20);
-  --ember-25: rgba(196, 75, 43, 0.25);
-  --ember-30: rgba(196, 75, 43, 0.30);
-  --ember-40: rgba(196, 75, 43, 0.40);
-  --ember-50: rgba(196, 75, 43, 0.50);
+  --ember-05: rgba(238, 107, 67, 0.06);
+  --ember-06: rgba(238, 107, 67, 0.08);
+  --ember-08: rgba(238, 107, 67, 0.10);
+  --ember-10: rgba(238, 107, 67, 0.12);
+  --ember-12: rgba(238, 107, 67, 0.14);
+  --ember-15: rgba(238, 107, 67, 0.18);
+  --ember-20: rgba(238, 107, 67, 0.22);
+  --ember-25: rgba(238, 107, 67, 0.28);
+  --ember-30: rgba(238, 107, 67, 0.34);
+  --ember-40: rgba(238, 107, 67, 0.45);
+  --ember-50: rgba(238, 107, 67, 0.55);
 
-  /* On-accent — text color used on top of ember/flame backgrounds */
-  --on-accent: #fff;
+  /* On-accent — text color used on top of solid accent fills */
+  --on-accent: #FFFFFF;
 
-  /* White alpha tints — subtle hover/focus overlays */
-  --white-02: rgba(255, 255, 255, 0.02);
-  --white-03: rgba(255, 255, 255, 0.03);
-  --white-06: rgba(255, 255, 255, 0.06);
+  /* Subtle hover/focus overlays */
+  --white-02: rgba(241, 245, 249, 0.03);
+  --white-03: rgba(241, 245, 249, 0.05);
+  --white-06: rgba(241, 245, 249, 0.08);
 
   /* Success alpha variants */
-  --success-15: rgba(46, 204, 113, 0.15);
-  --success-25: rgba(46, 204, 113, 0.25);
-  --success-30: rgba(46, 204, 113, 0.30);
+  --success-15: rgba(52, 211, 153, 0.14);
+  --success-25: rgba(52, 211, 153, 0.24);
+  --success-30: rgba(52, 211, 153, 0.32);
 
   /* Warning alpha variants */
-  --warning-15: rgba(243, 156, 18, 0.15);
+  --warning-15: rgba(251, 191, 36, 0.15);
 
   /* Danger alpha variants */
-  --danger-15: rgba(231, 76, 60, 0.15);
-  --danger-30: rgba(231, 76, 60, 0.30);
+  --danger-15: rgba(248, 113, 113, 0.15);
+  --danger-30: rgba(248, 113, 113, 0.32);
 
   /* Info alpha variants */
-  --info-10: rgba(52, 152, 219, 0.10);
-  --info-40: rgba(52, 152, 219, 0.40);
+  --info-10: rgba(96, 165, 250, 0.12);
+  --info-40: rgba(96, 165, 250, 0.40);
+
+  /* Translucent surfaces & canvas tokens */
+  --navbar-bg: rgba(15, 17, 21, 0.88);
+  --backdrop: rgba(0, 0, 0, 0.80);
+  --orb-neutral: #4B5568;
+  --bloch-wireframe: rgba(148, 163, 184, 0.28);
+  --bloch-axis-z: #F1F5F9;
 
   /* Shadow presets */
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.6);
-  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.5);
-  --shadow-bottom-sheet: 0 -4px 30px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.50);
+  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.55);
+  --shadow-bottom-sheet: 0 -4px 30px rgba(0, 0, 0, 0.38);
 
   /* Typography */
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -137,18 +154,48 @@
   --results-width: 320px;
 }
 
-/* Light Theme */
+/* Light Theme (exact preserved editorial light palette) */
 [data-theme="light"] {
   --obsidian: #FAFAFA;
   --carbon: #FFFFFF;
   --graphite: #F3F3F3;
   --steel: #EAEAEA;
+  --ember: #C44B2B;
+  --ember-fill: #C44B2B;
+  --ember-fill-hover: #E05A35;
+  --flame: #E05A35;
+  --molten: #FF6B42;
   --bone: #1A1A1A;
   --chalk: #333333;
   --ash: #6B6B6B;
   --smoke: #999999;
   --wire: #E0E0E0;
   --wire-light: #D0D0D0;
+  --success: #2ECC71;
+  --warning: #F39C12;
+  --danger: #E74C3C;
+  --info: #3498DB;
+
+  --ember-05: rgba(196, 75, 43, 0.05);
+  --ember-06: rgba(196, 75, 43, 0.06);
+  --ember-08: rgba(196, 75, 43, 0.08);
+  --ember-10: rgba(196, 75, 43, 0.10);
+  --ember-12: rgba(196, 75, 43, 0.12);
+  --ember-15: rgba(196, 75, 43, 0.15);
+  --ember-20: rgba(196, 75, 43, 0.20);
+  --ember-25: rgba(196, 75, 43, 0.25);
+  --ember-30: rgba(196, 75, 43, 0.30);
+  --ember-40: rgba(196, 75, 43, 0.40);
+  --ember-50: rgba(196, 75, 43, 0.50);
+
+  --success-15: rgba(46, 204, 113, 0.15);
+  --success-25: rgba(46, 204, 113, 0.25);
+  --success-30: rgba(46, 204, 113, 0.30);
+  --warning-15: rgba(243, 156, 18, 0.15);
+  --danger-15: rgba(231, 76, 60, 0.15);
+  --danger-30: rgba(231, 76, 60, 0.30);
+  --info-10: rgba(52, 152, 219, 0.10);
+  --info-40: rgba(52, 152, 219, 0.40);
 
   --glow-ember: 0 0 0 transparent;
   --glow-ember-strong: 0 0 0 transparent;
@@ -158,6 +205,13 @@
   --white-02: rgba(0, 0, 0, 0.02);
   --white-03: rgba(0, 0, 0, 0.03);
   --white-06: rgba(0, 0, 0, 0.06);
+
+  /* Translucent surfaces & canvas tokens */
+  --navbar-bg: rgba(255, 255, 255, 0.85);
+  --backdrop: rgba(0, 0, 0, 0.40);
+  --orb-neutral: #6B6B6B;
+  --bloch-wireframe: rgba(180, 180, 180, 0.50);
+  --bloch-axis-z: #555555;
 
   /* Lighter shadows for light theme */
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);

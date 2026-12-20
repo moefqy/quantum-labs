@@ -78,8 +78,6 @@ export const HomePage = (() => {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = parent.clientWidth * dpr;
     canvas.height = parent.clientHeight * dpr;
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
 
     const ctx = canvas.getContext("2d");
     ctx.scale(dpr, dpr);

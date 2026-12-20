@@ -72,14 +72,14 @@
 /* Btn Primary */
 .btn-primary {
   color: var(--on-accent);
-  background: var(--ember);
-  border-color: var(--ember);
+  background: var(--ember-fill);
+  border-color: var(--ember-fill);
 }
 .btn-primary:hover {
   color: var(--on-accent);
-  background: var(--flame);
+  background: var(--ember-fill-hover);
   box-shadow: var(--glow-ember);
-  border-color: var(--flame);
+  border-color: var(--ember-fill-hover);
 }
 
 /* Btn Success */
@@ -499,8 +499,8 @@
 }
 .ql-toggle-btn.active {
   color: var(--on-accent);
-  background: var(--ember);
-  border-color: var(--ember);
+  background: var(--ember-fill);
+  border-color: var(--ember-fill);
 }
 
 /* Bottom Sheet (mobile slide-up panel) */
@@ -552,12 +552,12 @@
 }
 .segmented-btn.active {
   color: var(--on-accent);
-  background: var(--ember);
+  background: var(--ember-fill);
   box-shadow: var(--shadow-sm);
 }
 [data-theme="light"] .segmented-btn.active {
   color: var(--on-accent);
-  background: var(--ember);
+  background: var(--ember-fill);
 }
 
 /* Segmented Control */
@@ -629,7 +629,7 @@
     width: 52px;
     height: 52px;
     color: var(--on-accent);
-    background: var(--ember);
+    background: var(--ember-fill);
     border: none;
     border-radius: 50%;
     box-shadow: var(--shadow-sm);

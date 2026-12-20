@@ -28,10 +28,7 @@ export const ExportManager = (() => {
     UI.showToast("Exporting PNG…");
 
     // Temporarily shrink board to fit its contents exactly
-    const originalMinHeight = board.style.minHeight;
-    const originalMinWidth = board.style.minWidth;
-    board.style.minHeight = "auto";
-    board.style.minWidth = "max-content";
+    board.classList.add("is-exporting");
 
     html2canvas(board, {
       backgroundColor: getComputedStyle(document.body).getPropertyValue("--obsidian").trim(),
@@ -39,8 +36,7 @@ export const ExportManager = (() => {
       useCORS: true,
     })
       .then((canvas) => {
-        board.style.minHeight = originalMinHeight;
-        board.style.minWidth = originalMinWidth;
+        board.classList.remove("is-exporting");
 
         const link = document.createElement("a");
         link.download = "quantum-circuit.png";
@@ -49,8 +45,7 @@ export const ExportManager = (() => {
         UI.showToast("PNG saved");
       })
       .catch(() => {
-        board.style.minHeight = originalMinHeight;
-        board.style.minWidth = originalMinWidth;
+        board.classList.remove("is-exporting");
         UI.showToast("PNG export failed", "error");
       });
   }

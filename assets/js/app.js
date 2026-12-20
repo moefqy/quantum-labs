@@ -115,9 +115,12 @@ export const App = (() => {
     // Restore circuit from URL if params are present on page load
     restoreFromUrl();
 
+    const brandEmber = getComputedStyle(document.documentElement)
+      .getPropertyValue("--ember")
+      .trim();
     console.log(
       "%cQuantum Labs initialized",
-      "color: #C44B2B; font-weight: bold; font-size: 14px",
+      `color: ${brandEmber}; font-weight: bold; font-size: 14px`,
     );
   }
 

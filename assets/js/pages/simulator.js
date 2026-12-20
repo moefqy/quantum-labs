@@ -173,7 +173,7 @@ export const SimulatorPage = (() => {
 
     modalOpen = true;
     activeTool = toolId;
-    document.body.style.overflow = "hidden";
+    document.body.classList.add("modal-open");
   }
 
   // Hides the full-screen modal overlay and clears its DOM contents.
@@ -184,7 +184,7 @@ export const SimulatorPage = (() => {
     modalOpen = false;
     activeTool = null;
 
-    document.body.style.overflow = "";
+    document.body.classList.remove("modal-open");
     EventBus.emit("tool:closed", prevTool);
 
     // Clean up modal body after close transition

@@ -505,7 +505,7 @@ class CircuitBuilder extends UIComponent {
     menu.classList.add("show");
     const editParamItem = menu.querySelector('[data-action="edit-param"]');
     const info = QuantumGates.get(cell?.gate);
-    editParamItem.style.display = info?.param ? "" : "none";
+    editParamItem.classList.toggle("hidden", !info?.param);
 
     const cleanupMenu = () => {
       menu.classList.remove("show");

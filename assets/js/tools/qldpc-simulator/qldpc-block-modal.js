@@ -351,10 +351,10 @@ export const QLDPCBlockModal = (() => {
     if (!canvas || !mat.length) return;
     const ctx = canvas.getContext("2d");
     const styles = getComputedStyle(document.documentElement);
-    const ember = styles.getPropertyValue("--ember").trim() || "#C44B2B";
-    const ember10 = styles.getPropertyValue("--ember-10").trim() || "rgba(196, 75, 43, 0.1)";
-    const ember20 = styles.getPropertyValue("--ember-20").trim() || "rgba(196, 75, 43, 0.2)";
-    const wire = styles.getPropertyValue("--wire-light").trim() || "#383838";
+    const ember = styles.getPropertyValue("--ember").trim();
+    const ember10 = styles.getPropertyValue("--ember-10").trim();
+    const ember20 = styles.getPropertyValue("--ember-20").trim();
+    const wire = styles.getPropertyValue("--wire-light").trim();
 
     const W = canvas.width;
     const H = canvas.height;
@@ -738,11 +738,11 @@ export const QLDPCBlockModal = (() => {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const styles = getComputedStyle(document.documentElement);
-    const bone = styles.getPropertyValue("--bone").trim() || "#F5F0EB";
-    const chalk = styles.getPropertyValue("--chalk").trim() || "#D4CFC9";
-    const smoke = styles.getPropertyValue("--smoke").trim() || "#5A5A5A";
-    const wire = styles.getPropertyValue("--wire").trim() || "#2A2A2A";
-    const ember = styles.getPropertyValue("--ember").trim() || "#C44B2B";
+    const bone = styles.getPropertyValue("--bone").trim();
+    const chalk = styles.getPropertyValue("--chalk").trim();
+    const smoke = styles.getPropertyValue("--smoke").trim();
+    const wire = styles.getPropertyValue("--wire").trim();
+    const ember = styles.getPropertyValue("--ember").trim();
 
     const W = canvas.width;
     const H = canvas.height;

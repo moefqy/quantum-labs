@@ -138,10 +138,10 @@
   font-size: var(--text-xs);
   margin: 0 auto;
   border-radius: 4px;
-  background: var(--bone);
-  color: var(--graphite);
-  border: 1px solid var(--graphite);
-  opacity: 0.8;
+  background: var(--graphite);
+  color: var(--bone);
+  border: 1px solid var(--wire-light);
+  opacity: 0.85;
 }
 
 /* Et Cell Label */

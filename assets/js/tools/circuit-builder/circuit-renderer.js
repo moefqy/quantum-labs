@@ -114,8 +114,6 @@ export const CircuitRenderer = (() => {
 
       if (info.targets === "span") {
         el.classList.add("span-gate-hidden");
-        el.style.opacity = "0";
-        el.style.pointerEvents = "none";
         return el;
       }
 
@@ -276,17 +274,11 @@ export const CircuitRenderer = (() => {
             overlay.dataset.step = s;
             overlay.dataset.qubit = minQ;
             overlay.dataset.gate = cell.gate;
-            
-            overlay.style.position = "absolute";
+
             overlay.style.top = `${topRect.top - boardRect.top}px`;
             overlay.style.height = `${bottomRect.bottom - topRect.top}px`;
             overlay.style.left = `${topRect.left - boardRect.left}px`;
             overlay.style.width = `${topRect.width}px`;
-
-            overlay.style.display = "flex";
-            overlay.style.alignItems = "center";
-            overlay.style.justifyContent = "center";
-            overlay.style.zIndex = "10";
             
             const label = document.createElement("div");
             label.className = "span-gate-label";

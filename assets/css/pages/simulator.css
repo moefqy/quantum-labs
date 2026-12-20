@@ -93,7 +93,7 @@
 }
 .tool-card-badge.soon {
   color: var(--warning);
-  background: rgba(243, 156, 18, 0.1);
+  background: var(--warning-15);
 }
 
 /* Tool Card Arrow */

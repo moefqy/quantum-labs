@@ -1,16 +1,5 @@
 /* QUANTUM LABS — Light Theme Overrides */
-/* Additional overrides for components that use hardcoded RGBA values or need special treatment. */
-/* Navbar */
-[data-theme="light"] .navbar {
-  background: rgba(255, 255, 255, 0.85);
-  border-bottom-color: var(--wire);
-}
-
-/* Modal */
-[data-theme="light"] .modal-overlay {
-  background: rgba(0, 0, 0, 0.4);
-}
-
+/* Component-level surface and border overrides for light mode. */
 /* Modal Container */
 [data-theme="light"] .modal-container {
   box-shadow: var(--shadow-xl);
@@ -25,12 +14,7 @@
 /* Ui Card */
 [data-theme="light"] .ui-card.interactive:hover,
 [data-theme="light"] .tool-card:hover {
-  box-shadow: var(--shadow-lg);
-}
-
-/* Tool Card */
-[data-theme="light"] .tool-card:hover {
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12), var(--glow-ember);
+  box-shadow: var(--shadow-lg), var(--glow-ember);
 }
 
 /* Gate items (light theme overrides in shared.css via .ql-gate-btn) */

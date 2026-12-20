@@ -231,7 +231,7 @@ export const UI = (() => {
 
   // Sub-Modal Shell
   // Create a lazy, reusable sub-modal controller for block/derivation inspection dialogs.
-  function createSubModal(id, { maxWidth = "820px" } = {}) {
+  function createSubModal(id) {
     let modalEl = null;
     let currentOnClose = null;
 
@@ -249,7 +249,7 @@ export const UI = (() => {
       div.setAttribute("role", "dialog");
       div.setAttribute("aria-modal", "true");
       div.innerHTML = `
-        <div class="modal-container" style="max-width: ${maxWidth}; margin: auto;">
+        <div class="modal-container">
           <div class="modal-body" id="${id}-body">
             <div class="param-header">
               <label id="${id}-title"></label>

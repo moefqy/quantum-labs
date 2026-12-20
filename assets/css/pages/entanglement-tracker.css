@@ -506,12 +506,17 @@
 /* Et Web Entropy Lbl */
 .et-web-entropy-lbl {
   font-size: var(--text-xs);
+  color: var(--ash);
+}
+.et-web-entropy-lbl.is-entangled {
+  color: var(--ember);
 }
 
 /* Et Web Tether Lbl */
 .et-web-tether-lbl {
   font-weight: bold;
   font-size: var(--text-xs);
+  color: var(--ember);
 }
 
 /* Et Legend Item */

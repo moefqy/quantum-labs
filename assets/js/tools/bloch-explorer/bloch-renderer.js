@@ -355,12 +355,9 @@ export const BlochSphere = (() => {
 
   // Draw sphere wireframe
   function drawSphereWireframe(cx, cy, radius, compact = false) {
-    const isDark =
-      document.documentElement.getAttribute("data-theme") !== "light";
-    ctx.strokeStyle = isDark
-      ? "rgba(80, 80, 80, 0.45)"
-      : "rgba(180, 180, 180, 0.5)";
-    ctx.lineWidth = 0.5;
+    const styles = getComputedStyle(document.body);
+    ctx.strokeStyle = styles.getPropertyValue("--bloch-wireframe").trim();
+    ctx.lineWidth = 0.6;
 
     const meridians = compact ? 6 : 12;
     const parallels = compact ? 4 : 6;
@@ -404,14 +401,16 @@ export const BlochSphere = (() => {
 
   // Draw axes
   function drawAxes(cx, cy, radius, compact = false) {
-    const isDark =
-      document.documentElement.getAttribute("data-theme") !== "light";
-    const labelColor = isDark ? "#F5F0EB" : "#1A1A1A";
+    const styles = getComputedStyle(document.body);
+    const hexBone = styles.getPropertyValue("--bone").trim();
+    const hexSuccess = styles.getPropertyValue("--success").trim();
+    const hexInfo = styles.getPropertyValue("--info").trim();
+    const hexAxisZ = styles.getPropertyValue("--bloch-axis-z").trim();
     const axisLen = compact ? 1.18 : 1.22;
     const axes = [
-      { dir: [axisLen, 0, 0], label: "X", color: "#2ECC71" },
-      { dir: [0, axisLen, 0], label: "Z", color: isDark ? "#F5F0EB" : "#555" },
-      { dir: [0, 0, axisLen], label: "Y", color: "#3498DB" },
+      { dir: [axisLen, 0, 0], label: "X", color: hexSuccess },
+      { dir: [0, axisLen, 0], label: "Z", color: hexAxisZ },
+      { dir: [0, 0, axisLen], label: "Y", color: hexInfo },
     ];
 
     const projected = axes.map((a) => ({
@@ -456,7 +455,7 @@ export const BlochSphere = (() => {
       if (zLen > 4) {
         const ux = zdx / zLen;
         const uy = zdy / zLen;
-        ctx.fillStyle = labelColor;
+        ctx.fillStyle = hexBone;
         ctx.globalAlpha = 0.8;
         ctx.font = "11px JetBrains Mono, monospace";
         ctx.textAlign = "center";
@@ -477,9 +476,12 @@ export const BlochSphere = (() => {
 
     // Extract dynamic colors
     const styles = getComputedStyle(document.body);
-    const hexMolten = styles.getPropertyValue("--molten").trim() || "#FF6B42";
+    const hexMolten = styles.getPropertyValue("--molten").trim();
 
     const hexToRgba = (hex, alpha) => {
+      if (!hex) {
+        return "transparent";
+      }
       const r = parseInt(hex.slice(1, 3), 16);
       const g = parseInt(hex.slice(3, 5), 16);
       const b = parseInt(hex.slice(5, 7), 16);

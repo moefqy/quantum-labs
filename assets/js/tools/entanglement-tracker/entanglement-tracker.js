@@ -932,11 +932,15 @@ class EntanglementTracker extends UIComponent {
 
     const styles = getComputedStyle(document.body);
     const hexEmber = styles.getPropertyValue("--ember").trim();
+    const hexEmberFill =
+      styles.getPropertyValue("--ember-fill").trim() || hexEmber;
     const hexAsh = styles.getPropertyValue("--ash").trim();
+    const hexOrbNeutral =
+      styles.getPropertyValue("--orb-neutral").trim() || hexAsh;
 
     const hexToRgba = (hex, alpha) => {
       if (!hex) {
-        return `rgba(0,0,0,${alpha})`;
+        return "transparent";
       }
       const r = parseInt(hex.slice(1, 3), 16);
       const g = parseInt(hex.slice(3, 5), 16);
@@ -1080,8 +1084,8 @@ class EntanglementTracker extends UIComponent {
           : Math.min(34, Math.max(22, radius * 0.26));
         const rx = mx + nx * shift;
         const ry = my + ny * shift;
-        const color = hexToRgba(edgeColor, Math.min(1, alpha + 0.2));
-        overlaysHtml += `<div class="et-web-label et-web-tether-lbl" style="left:${rx}px;top:${ry}px;color:${color};">I=${pair.mutualInfo}</div>`;
+        const lblAlpha = Math.min(1, alpha + 0.2).toFixed(2);
+        overlaysHtml += `<div class="et-web-label et-web-tether-lbl" style="left:${rx}px;top:${ry}px;opacity:${lblAlpha};">I=${pair.mutualInfo}</div>`;
       }
     }
 
@@ -1092,7 +1096,7 @@ class EntanglementTracker extends UIComponent {
       const inEntangledFactor = (factorOf.get(q)?.size ?? 1) >= 2;
       const isEntangled =
         inEntangledFactor || entropyRaw > EntanglementMath.TOLERANCES.CORR_TOL;
-      const orbColor = isEntangled ? hexEmber : hexAsh;
+      const orbColor = isEntangled ? hexEmberFill : hexOrbNeutral;
 
       ctx.save();
       ctx.beginPath();
@@ -1123,8 +1127,8 @@ class EntanglementTracker extends UIComponent {
 
       const labelX = x + dx * labelOffsetX;
       const labelY = y + dy * labelOffsetY;
-      const sColor = isEntangled ? hexEmber : hexAsh;
-      overlaysHtml += `<div class="et-web-label et-web-entropy-lbl" style="left:${labelX}px;top:${labelY}px;color:${sColor};">S=${entropy.toFixed(3)}</div>`;
+      const entCls = isEntangled ? " is-entangled" : "";
+      overlaysHtml += `<div class="et-web-label et-web-entropy-lbl${entCls}" style="left:${labelX}px;top:${labelY}px;">S=${entropy.toFixed(3)}</div>`;
     }
 
     if (this.elements.overlays) {
