@@ -1,7 +1,6 @@
 // QUANTUM LABS — Simulator
 // Shows available tools as cards. Clicking opens a full-screen modal.
 
-import { Router } from "../router.js";
 import { EventBus } from "../core/event-bus.js";
 import { GateMath } from "../core/math-renderer.js";
 import { Icons } from "../ui/ui-icons.js";
@@ -137,6 +136,10 @@ export const SimulatorPage = (() => {
     title.textContent = tool.name;
     icon.innerHTML = tool.icon;
 
+    // Show modal container (hidden via .entering opacity: 0) before mounting so tools measure live layout dimensions
+    overlay.classList.add("entering");
+    overlay.classList.add("open");
+
     // Render tool content
     if (toolId === "circuit-builder") {
       if (typeof renderCircuitBuilder === "function") {
@@ -164,9 +167,6 @@ export const SimulatorPage = (() => {
       }
     }
 
-    // Show modal
-    overlay.classList.add("entering");
-    overlay.classList.add("open");
     requestAnimationFrame(() => {
       overlay.classList.remove("entering");
     });

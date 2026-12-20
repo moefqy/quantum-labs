@@ -4,8 +4,14 @@
 export const QLDPCSerializer = (() => {
   "use strict";
 
+  let pendingAnalyzeFrame = null;
+
   // Parse URL search parameters and restore the qLDPC simulator inputs and analysis.
   function initFromURL(simulator, QLDPCMath) {
+    if (pendingAnalyzeFrame !== null) {
+      cancelAnimationFrame(pendingAnalyzeFrame);
+      pendingAnalyzeFrame = null;
+    }
     const params = new URLSearchParams(window.location.search);
     const family = params.get("qldpc");
     if (!family || !QLDPCMath.CODE_FAMILIES[family]) return;
@@ -50,7 +56,13 @@ export const QLDPCSerializer = (() => {
     }
 
     if (shouldAnalyze) {
-      setTimeout(() => simulator.handleAnalyze(false), 50);
+      // Yield one frame so the modal/dropdown paints smoothly before running heavy GF(2)/ISD analysis
+      pendingAnalyzeFrame = requestAnimationFrame(() => {
+        pendingAnalyzeFrame = null;
+        if (simulator.container?.isConnected) {
+          simulator.handleAnalyze(false);
+        }
+      });
     }
   }
 

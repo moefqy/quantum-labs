@@ -401,13 +401,6 @@ export const QLDPCMath = (() => {
     return computeDynamicSectorDistance(H, emptyRref, rr, ker, cols, 0);
   }
 
-  // Compute exact classical code distance when dynamically certified (exact for dim <= 14 or d <= 5).
-  function computeClassicalDistance(H) {
-    const res = computeDynamicClassicalDistance(H);
-    if (res.ub === Infinity) return Infinity;
-    return res.exact ? res.ub : null;
-  }
-
   // Compute exact minimum logical weight over ker(H_other) \ rowspace(H_same) when dim <= 14.
   function computeExactSectorDistance(rrefSame, rrefOther, n, maxDim = 14) {
     const ker = nullspaceGF2(rrefOther, n);
@@ -1526,7 +1519,6 @@ export const QLDPCMath = (() => {
     deriveLogicalBasis,
     canonicalizeLogicalPairs,
     checkCSSOrthogonal,
-    computeClassicalDistance,
     computeExactSectorDistance,
     countFourCycles,
     buildSyndromeLUT,

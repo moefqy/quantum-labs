@@ -289,16 +289,17 @@ export const App = (() => {
     }
   }
 
-  // Initialize when DOM is ready
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-
   return {
+    init,
     runSimulation,
     bindToolbar: () => bindToolbar(runSimulation),
     bindTooltips,
   };
 })();
+
+// Initialize after export const App is assigned and DOM is ready
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", App.init);
+} else {
+  App.init();
+}

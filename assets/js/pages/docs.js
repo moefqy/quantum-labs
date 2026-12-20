@@ -485,8 +485,8 @@ export const DocumentationPage = (() => {
     activeScrollHandler = updateActiveSection;
     window.addEventListener("scroll", updateActiveSection, { passive: true });
     
-    // Run once on init
-    setTimeout(updateActiveSection, 100);
+    // Run once after initial layout frame
+    requestAnimationFrame(updateActiveSection);
 
     // Render KaTeX math for gate reference table
     renderDocMath(container);
@@ -508,11 +508,12 @@ export const DocumentationPage = (() => {
     };
 
     if (typeof katex !== "undefined") {
-      // Render KaTeX math for gate reference table
       doRender();
     } else {
-      // KaTeX might still be loading (defer)
-      setTimeout(doRender, 500);
+      const katexScript = document.querySelector('script[src*="katex"]');
+      if (katexScript) {
+        katexScript.addEventListener("load", doRender, { once: true });
+      }
     }
   }
 

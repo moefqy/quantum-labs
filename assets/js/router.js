@@ -119,10 +119,5 @@ export const Router = (() => {
     return handleRoute();
   }
 
-  // Returns the currently active route path string.
-  function getCurrentRoute() {
-    return currentRoute;
-  }
-
-  return { register, init, navigate, getCurrentRoute };
+  return { register, init, navigate };
 })();

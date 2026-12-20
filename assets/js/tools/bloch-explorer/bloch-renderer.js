@@ -192,115 +192,13 @@ export const BlochSphere = (() => {
     }
   }
 
-  // Multiplies the internal state vector by a 2x2 matrix representing the chosen quantum gate.
+  // Multiplies the internal state vector by a 2x2 matrix from QuantumGates.
   function applyGate(gateName, param) {
-    const SQRT2_INV = 1 / Math.sqrt(2);
-    let m; // 2x2 matrix as [[a_r,a_i],[b_r,b_i],[c_r,c_i],[d_r,d_i]]
-
-    switch (gateName) {
-      case "H":
-        m = [
-          [SQRT2_INV, 0],
-          [SQRT2_INV, 0],
-          [SQRT2_INV, 0],
-          [-SQRT2_INV, 0],
-        ];
-        break;
-      case "X":
-        m = [
-          [0, 0],
-          [1, 0],
-          [1, 0],
-          [0, 0],
-        ];
-        break;
-      case "Y":
-        m = [
-          [0, 0],
-          [0, -1],
-          [0, 1],
-          [0, 0],
-        ];
-        break;
-      case "Z":
-        m = [
-          [1, 0],
-          [0, 0],
-          [0, 0],
-          [-1, 0],
-        ];
-        break;
-      case "S":
-        m = [
-          [1, 0],
-          [0, 0],
-          [0, 0],
-          [0, 1],
-        ];
-        break;
-      case "Sdg":
-        m = [
-          [1, 0],
-          [0, 0],
-          [0, 0],
-          [0, -1],
-        ];
-        break;
-      case "T":
-        m = [
-          [1, 0],
-          [0, 0],
-          [0, 0],
-          [Math.cos(Math.PI / 4), Math.sin(Math.PI / 4)],
-        ];
-        break;
-      case "Tdg":
-        m = [
-          [1, 0],
-          [0, 0],
-          [0, 0],
-          [Math.cos(-Math.PI / 4), Math.sin(-Math.PI / 4)],
-        ];
-        break;
-      case "Rx": {
-        const t = QuantumGates.parseAngle(param);
-        const c = Math.cos(t / 2),
-          s = Math.sin(t / 2);
-        m = [
-          [c, 0],
-          [0, -s],
-          [0, -s],
-          [c, 0],
-        ];
-        break;
-      }
-      case "Ry": {
-        const t = QuantumGates.parseAngle(param);
-        const c = Math.cos(t / 2),
-          s = Math.sin(t / 2);
-        m = [
-          [c, 0],
-          [-s, 0],
-          [s, 0],
-          [c, 0],
-        ];
-        break;
-      }
-      case "Rz": {
-        const t = QuantumGates.parseAngle(param);
-        const c = Math.cos(t / 2),
-          s = Math.sin(t / 2);
-        m = [
-          [c, -s],
-          [0, 0],
-          [0, 0],
-          [c, s],
-        ];
-        break;
-      }
-      default:
-        return;
+    const matObj = QuantumGates.getMatrix(gateName, param);
+    if (!matObj || matObj.qubits !== 1 || !matObj.matrix) {
+      return;
     }
+    const m = matObj.matrix;
 
     const startVec = {
       x: currentCoords.x,

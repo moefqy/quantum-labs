@@ -37,9 +37,9 @@ export async function restoreFromUrl(overrideSearch = null) {
   let targetTool = null;
   if (searchParams.has("qldpc")) {
     targetTool = "qldpc-simulator";
-  } else if (searchParams.has('pcm') || searchParams.has('hx') || searchParams.has('hz')) {
+  } else if (searchParams.has("pcm") || searchParams.has("hx") || searchParams.has("hz")) {
     targetTool = "qecc-simulator";
-  } else if (searchParams.has('qubits') || searchParams.has('gates')) {
+  } else if (searchParams.has("qubits") || searchParams.has("gates")) {
     targetTool = "circuit-builder";
   }
 
@@ -63,38 +63,28 @@ export async function restoreFromUrl(overrideSearch = null) {
     }
   }
 
-  // Open the target tool modal so the DOM exists for rendering
+  // Open the target tool modal synchronously so the DOM is mounted immediately
   SimulatorPage.openTool(targetTool);
 
-  // Handle tool-specific restoration logic
+  // Run tool-specific URL restoration immediately after synchronous mount
   switch (targetTool) {
     case "qecc-simulator":
-      // Restore UI after DOM is mounted
-      setTimeout(() => {
-        if (qeccSimulatorInstance) {
-          QECCSerializer.initFromURL(qeccSimulatorInstance, QECCMath);
-        }
-      }, 60);
+      if (qeccSimulatorInstance) {
+        QECCSerializer.initFromURL(qeccSimulatorInstance, QECCMath);
+      }
       break;
 
     case "qldpc-simulator":
-      // Restore UI after DOM is mounted
-      setTimeout(() => {
-        if (qldpcSimulatorInstance) {
-          QLDPCSerializer.initFromURL(qldpcSimulatorInstance, QLDPCMath);
-        }
-      }, 60);
-      break;
-
-    case "circuit-builder": {
-      if (cbResult) {
-        // Restore UI controls after DOM is mounted
-        setTimeout(() => {
-          AppState.restoreFromResult(cbResult);
-          CircuitRenderer.render();
-        }, 60);
+      if (qldpcSimulatorInstance) {
+        QLDPCSerializer.initFromURL(qldpcSimulatorInstance, QLDPCMath);
       }
       break;
-    }
+
+    case "circuit-builder":
+      if (cbResult) {
+        AppState.restoreFromResult(cbResult);
+        CircuitRenderer.render();
+      }
+      break;
   }
 }

@@ -4,81 +4,28 @@
 
 import { GateMath } from "../../core/math-renderer.js";
 import { QLDPCDecoder } from "./qldpc-decoder.js";
+import { UI } from "../../ui/ui-helpers.js";
 
 export const QLDPCBlockModal = (() => {
   "use strict";
 
-  let modalEl = null;
-  let currentOnClose = null;
+  const modal = UI.createSubModal("qldpc-block-modal");
   let selectedCheckType = "X";
   let selectedCheckIdx = 0;
 
   // Modal Lifecycle
 
-  // Create and append the reusable block inspection modal element idempotently.
-  function createModalHTML() {
-    if (document.getElementById("qldpc-block-modal")) return;
-
-    const div = document.createElement("div");
-    div.className = "modal-overlay";
-    div.id = "qldpc-block-modal";
-    div.setAttribute("role", "dialog");
-    div.setAttribute("aria-modal", "true");
-    div.innerHTML = `
-      <div class="modal-container" style="max-width: 820px; margin: auto;">
-        <div class="modal-body" id="qldpc-block-modal-body">
-          <div class="param-header">
-            <label id="qldpc-block-modal-title"></label>
-          </div>
-          <div id="qldpc-block-modal-content"></div>
-          <div class="modal-actions">
-            <div class="modal-actions-right">
-              <button class="btn" id="qldpc-block-modal-close">Close</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(div);
-    modalEl = div;
-
-    div.querySelector("#qldpc-block-modal-close").addEventListener("click", close);
-    div.addEventListener("click", (e) => {
-      if (e.target === div) close();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modalEl?.classList.contains("open")) close();
-    });
-  }
-
   // Open the modal for a specific qLDPC pipeline block with optional preset parameters.
   function open(blockId, data, onClose, opts = {}) {
-    createModalHTML();
-    if (!modalEl) return;
-
-    currentOnClose = onClose || null;
     selectedCheckType = "X";
     selectedCheckIdx = 0;
-
-    const titleEl = modalEl.querySelector("#qldpc-block-modal-title");
-    const contentEl = modalEl.querySelector("#qldpc-block-modal-content");
-
     const { title, html, afterRender } = renderBlockContent(blockId, data, opts);
-    titleEl.textContent = title;
-    contentEl.innerHTML = html;
-
-    modalEl.classList.add("open");
-    if (typeof afterRender === "function") {
-      requestAnimationFrame(() => afterRender(contentEl));
-    }
+    modal.open({ title, html, onClose, afterRender });
   }
 
   // Close the modal and invoke the optional onClose callback.
   function close() {
-    if (!modalEl) return;
-    modalEl.classList.remove("open");
-    if (typeof currentOnClose === "function") currentOnClose();
-    currentOnClose = null;
+    modal.close();
   }
 
   // Render an empty placeholder message inside the modal.

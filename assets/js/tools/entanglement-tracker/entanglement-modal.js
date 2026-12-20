@@ -3,11 +3,12 @@
 
 import { GateMath } from "../../core/math-renderer.js";
 import { EntanglementMath } from "./entanglement-math.js";
+import { UI } from "../../ui/ui-helpers.js";
 
 export const EntanglementModal = (() => {
   "use strict";
 
-  let modalEl = null;
+  const modal = UI.createSubModal("entanglement-modal");
 
   const { EIG_TOL: EIG_DISPLAY_TOL } = EntanglementMath.TOLERANCES;
   const EXACT_TOL = 1e-9;
@@ -460,54 +461,6 @@ export const EntanglementModal = (() => {
         `\\rho_{${subTex}} = \\mathrm{Tr}_{${envTex}}(|\\Psi\\rangle\\langle\\Psi|) = ${sumTerms}`,
         { full: true },
       )}`;
-  }
-
-  // Create and append the modal overlay idempotently
-  function createModalHTML() {
-    if (document.getElementById("entanglement-modal")) {
-      return;
-    }
-
-    const div = document.createElement("div");
-    div.className = "modal-overlay";
-    div.id = "entanglement-modal";
-    div.setAttribute("role", "dialog");
-    div.setAttribute("aria-modal", "true");
-    div.innerHTML = `
-      <div class="modal-container" style="max-width: 820px; margin: auto;">
-        <div class="modal-body" id="entanglement-modal-body">
-          <div class="param-header">
-            <label id="entanglement-modal-title"></label>
-          </div>
-          <div id="entanglement-modal-content"></div>
-          <div class="modal-actions">
-            <div class="modal-actions-right">
-              <button class="btn" id="entanglement-modal-close">Close</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(div);
-    modalEl = div;
-
-    // Close via Close button
-    div.querySelector("#entanglement-modal-close").addEventListener("click", close);
-
-    // Close via backdrop click
-    div.addEventListener("click", (e) => {
-      if (e.target === div) {
-        close();
-      }
-    });
-
-    // Close via Escape key without bubbling to the parent tool modal
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modalEl?.classList.contains("open")) {
-        e.stopImmediatePropagation();
-        close();
-      }
-    });
   }
 
   // Build beginning-to-end derivation HTML for a 2-qubit pair (qA, qB)
@@ -1234,52 +1187,34 @@ export const EntanglementModal = (() => {
 
   // Open the modal for a specific 2-qubit pair
   function openPair(state, qA, qB) {
-    createModalHTML();
-    if (!modalEl) {
-      return;
-    }
-    const contentEl = modalEl.querySelector("#entanglement-modal-content");
-    modalEl.querySelector("#entanglement-modal-title").textContent =
-      `Pairwise Derivation — q${qA} ↔ q${qB}`;
-    contentEl.innerHTML = buildPairHTML(state, qA, qB);
-    modalEl.classList.add("open");
-    contentEl.scrollTop = 0;
+    modal.open({
+      title: `Pairwise Derivation — q${qA} ↔ q${qB}`,
+      html: buildPairHTML(state, qA, qB),
+      resetScroll: true,
+    });
   }
 
   // Open the modal for a specific 3-qubit triplet
   function openTriplet(state, qA, qB, qC) {
-    createModalHTML();
-    if (!modalEl) {
-      return;
-    }
-    const contentEl = modalEl.querySelector("#entanglement-modal-content");
-    modalEl.querySelector("#entanglement-modal-title").textContent =
-      `Tripartite Derivation — q${qA}, q${qB}, q${qC}`;
-    contentEl.innerHTML = buildTripletHTML(state, qA, qB, qC);
-    modalEl.classList.add("open");
-    contentEl.scrollTop = 0;
+    modal.open({
+      title: `Tripartite Derivation — q${qA}, q${qB}, q${qC}`,
+      html: buildTripletHTML(state, qA, qB, qC),
+      resetScroll: true,
+    });
   }
 
   // Open the modal for the full multipartite system derivation
   function openSystem(state) {
-    createModalHTML();
-    if (!modalEl) {
-      return;
-    }
-    const contentEl = modalEl.querySelector("#entanglement-modal-content");
-    modalEl.querySelector("#entanglement-modal-title").textContent =
-      `System Entanglement Derivation — ${state.numQubits} Qubits`;
-    contentEl.innerHTML = buildSystemHTML(state);
-    modalEl.classList.add("open");
-    contentEl.scrollTop = 0;
+    modal.open({
+      title: `System Entanglement Derivation — ${state.numQubits} Qubits`,
+      html: buildSystemHTML(state),
+      resetScroll: true,
+    });
   }
 
   // Close the derivation modal
   function close() {
-    if (!modalEl) {
-      return;
-    }
-    modalEl.classList.remove("open");
+    modal.close();
   }
 
   return {

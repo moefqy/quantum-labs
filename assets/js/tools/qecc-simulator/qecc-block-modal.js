@@ -3,79 +3,24 @@
 // Each pipeline block click calls QECCBlockModal.open(blockId, data).
 
 import { GateMath } from "../../core/math-renderer.js";
+import { UI } from "../../ui/ui-helpers.js";
 
 export const QECCBlockModal = (() => {
   "use strict";
 
-  let modalEl = null;
-  let currentOnClose = null;
+  const modal = UI.createSubModal("qecc-block-modal");
 
   // Modal Lifecycle
 
-  // Create and append the modal DOM element idempotently.
-  function createModalHTML() {
-    if (document.getElementById("qecc-block-modal")) return;
-
-    const div = document.createElement("div");
-    div.className = "modal-overlay";
-    div.id = "qecc-block-modal";
-    div.setAttribute("role", "dialog");
-    div.setAttribute("aria-modal", "true");
-    div.innerHTML = `
-      <div class="modal-container" style="max-width: 820px; margin: auto;">
-        <div class="modal-body" id="qecc-block-modal-body">
-          <div class="param-header">
-            <label id="qecc-block-modal-title"></label>
-          </div>
-          <div id="qecc-block-modal-content"></div>
-          <div class="modal-actions">
-            <div class="modal-actions-right">
-              <button class="btn" id="qecc-block-modal-close">Close</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(div);
-    modalEl = div;
-
-    // Close via Close button
-    div.querySelector("#qecc-block-modal-close").addEventListener("click", close);
-
-    // Close via backdrop click
-    div.addEventListener("click", (e) => {
-      if (e.target === div) close();
-    });
-
-    // Close via Escape key
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modalEl?.classList.contains("open")) close();
-    });
-  }
-
   // Open the modal for a specific pipeline block.
   function open(blockId, data, onClose) {
-    createModalHTML();
-    if (!modalEl) return;
-
-    currentOnClose = onClose || null;
-
-    const titleEl = modalEl.querySelector("#qecc-block-modal-title");
-    const contentEl = modalEl.querySelector("#qecc-block-modal-content");
-
     const { title, html } = renderBlockContent(blockId, data);
-    titleEl.textContent = title;
-    contentEl.innerHTML = html;
-
-    modalEl.classList.add("open");
+    modal.open({ title, html, onClose });
   }
 
   // Close the modal and trigger the optional onClose callback.
   function close() {
-    if (!modalEl) return;
-    modalEl.classList.remove("open");
-    if (typeof currentOnClose === "function") currentOnClose();
-    currentOnClose = null;
+    modal.close();
   }
 
   // Render an empty state placeholder for blocks with no data.

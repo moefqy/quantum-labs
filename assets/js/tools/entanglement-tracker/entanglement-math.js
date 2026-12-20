@@ -1541,24 +1541,6 @@ export const EntanglementMath = (() => {
     return result;
   }
 
-  // Get the 2x2 reduced density matrix as a display-friendly object
-  function getReducedDensityMatrixDisplay(
-    stateReal,
-    stateImag,
-    numQubits,
-    qubit,
-  ) {
-    const rho = reducedDensityMatrix(stateReal, stateImag, numQubits, qubit);
-    return {
-      rho00: rho[0][0],
-      rho01r: rho[1][0],
-      rho01i: rho[1][1],
-      rho10r: rho[2][0],
-      rho10i: rho[2][1],
-      rho11: rho[3][0],
-    };
-  }
-
   return {
     TOLERANCES,
     CLASSIFICATION_LABELS,
@@ -1575,7 +1557,6 @@ export const EntanglementMath = (() => {
     vonNeumannEntropy,
     reducedDensityMatrixSubset,
     eigenvaluesHermitian,
-    getReducedDensityMatrixDisplay,
     getBlochState,
   };
 })();

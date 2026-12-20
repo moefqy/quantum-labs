@@ -6,12 +6,9 @@ import { Icons } from "./ui-icons.js";
 export const UI = (() => {
   "use strict";
 
-  // HTML Generators
+  let activeExportKeyHandler = null;
 
-  // Returns a chevron SVG string for accordion headers.
-  function chevronSVG() {
-    return Icons.chevronDown;
-  }
+  // HTML Generators
 
   // Returns a group header element string.
   function groupHeader(text) {
@@ -25,7 +22,7 @@ export const UI = (() => {
       <div class="ql-accordion${open ? " ql-accordion--open" : ""}" id="${id}">
         <div class="ql-accordion-header" data-acc="${id}">
           <span class="ql-accordion-title">${title}</span>
-          ${chevronSVG()}
+          ${Icons.chevronDown}
         </div>
         <div class="ql-accordion-body">
           ${bodyHtml}
@@ -165,8 +162,152 @@ export const UI = (() => {
     });
   }
 
+  // Export Code Modal
+  // Create and display the shared export overlay for generated code snippets.
+  function showExportModal(title, code) {
+    let overlay = document.getElementById("export-overlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "export-overlay";
+      overlay.className = "export-overlay";
+      overlay.innerHTML = `
+        <div class="export-backdrop"></div>
+        <div class="export-dialog">
+          <div class="export-dialog-header">
+            <h3 class="export-dialog-title"></h3>
+            <button class="modal-close" id="export-close" title="Close">
+              ${Icons.close}
+            </button>
+          </div>
+          <div class="export-dialog-body">
+            <div class="export-code-wrap">
+              <pre class="export-code"><code id="export-code-content"></code></pre>
+              <button class="btn btn-primary export-copy-btn" id="export-copy-btn">Copy</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+    }
+
+    overlay.querySelector(".export-dialog-title").textContent = title;
+    document.getElementById("export-code-content").textContent = code;
+    overlay.classList.add("open");
+
+    if (activeExportKeyHandler) {
+      document.removeEventListener("keydown", activeExportKeyHandler);
+      activeExportKeyHandler = null;
+    }
+
+    const closeModal = () => {
+      overlay.classList.remove("open");
+      if (activeExportKeyHandler) {
+        document.removeEventListener("keydown", activeExportKeyHandler);
+        activeExportKeyHandler = null;
+      }
+    };
+
+    document.getElementById("export-close").onclick = closeModal;
+    overlay.querySelector(".export-backdrop").onclick = closeModal;
+
+    const onKey = (e) => {
+      if (e.key === "Escape") closeModal();
+    };
+    activeExportKeyHandler = onKey;
+    document.addEventListener("keydown", onKey);
+
+    document.getElementById("export-copy-btn").onclick = () => {
+      const btn = document.getElementById("export-copy-btn");
+      copyToClipboard(code)
+        .then(() => {
+          btn.textContent = "Copied!";
+          setTimeout(() => (btn.textContent = "Copy"), 2000);
+        })
+        .catch(() => {
+          showToast("Copy failed", "error");
+        });
+    };
+  }
+
+  // Sub-Modal Shell
+  // Create a lazy, reusable sub-modal controller for block/derivation inspection dialogs.
+  function createSubModal(id, { maxWidth = "820px" } = {}) {
+    let modalEl = null;
+    let currentOnClose = null;
+
+    function ensureMounted() {
+      if (modalEl && modalEl.isConnected) return modalEl;
+      const existing = document.getElementById(id);
+      if (existing) {
+        modalEl = existing;
+        return modalEl;
+      }
+
+      const div = document.createElement("div");
+      div.className = "modal-overlay ql-sub-modal";
+      div.id = id;
+      div.setAttribute("role", "dialog");
+      div.setAttribute("aria-modal", "true");
+      div.innerHTML = `
+        <div class="modal-container" style="max-width: ${maxWidth}; margin: auto;">
+          <div class="modal-body" id="${id}-body">
+            <div class="param-header">
+              <label id="${id}-title"></label>
+            </div>
+            <div id="${id}-content"></div>
+            <div class="modal-actions">
+              <div class="modal-actions-right">
+                <button class="btn ql-sub-modal-close" id="${id}-close">Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(div);
+      modalEl = div;
+
+      div.querySelector(`#${id}-close`).addEventListener("click", close);
+      div.addEventListener("click", (e) => {
+        if (e.target === div) close();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && modalEl?.classList.contains("open")) {
+          e.stopImmediatePropagation();
+          close();
+        }
+      });
+
+      return modalEl;
+    }
+
+    function open({ title, html, onClose = null, afterRender = null, resetScroll = false }) {
+      const el = ensureMounted();
+      if (!el) return;
+
+      currentOnClose = onClose;
+      const titleEl = el.querySelector(`#${id}-title`);
+      const contentEl = el.querySelector(`#${id}-content`);
+      titleEl.textContent = title;
+      contentEl.innerHTML = html;
+
+      el.classList.add("open");
+      if (resetScroll) contentEl.scrollTop = 0;
+      if (typeof afterRender === "function") {
+        requestAnimationFrame(() => afterRender(contentEl));
+      }
+    }
+
+    function close() {
+      if (!modalEl) return;
+      modalEl.classList.remove("open");
+      if (typeof currentOnClose === "function") currentOnClose();
+      currentOnClose = null;
+    }
+
+    return { open, close };
+  }
+
   return {
-    chevronSVG,
     groupHeader,
     accordion,
     gateButton,
@@ -175,5 +316,7 @@ export const UI = (() => {
     showToast,
     copyToClipboard,
     bindSlider,
+    showExportModal,
+    createSubModal,
   };
 })();

@@ -4,8 +4,14 @@
 export const QECCSerializer = (() => {
   "use strict";
 
+  let pendingAnalyzeFrame = null;
+
   // Parse URL search parameters and restore the QECC simulator inputs and analysis.
   function initFromURL(simulator, QECCMath) {
+    if (pendingAnalyzeFrame !== null) {
+      cancelAnimationFrame(pendingAnalyzeFrame);
+      pendingAnalyzeFrame = null;
+    }
     const params = new URLSearchParams(window.location.search);
     const pcm = params.get("pcm");
     const type = params.get("type");
@@ -55,7 +61,13 @@ export const QECCSerializer = (() => {
     }
 
     if (shouldAnalyze) {
-      setTimeout(() => simulator.handleAnalyze(false), 50);
+      // Yield one frame so the modal/dropdown paints smoothly before running analysis
+      pendingAnalyzeFrame = requestAnimationFrame(() => {
+        pendingAnalyzeFrame = null;
+        if (simulator.container?.isConnected) {
+          simulator.handleAnalyze(false);
+        }
+      });
     }
   }
 

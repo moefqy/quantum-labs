@@ -24,16 +24,6 @@ export const QECCMath = (() => {
     [1, 1], // 3 (w2) → Y
   ];
 
-  // 2×2 complex Pauli gate matrices represented as [re, im] pairs:
-  //   I = [[1, 0],[0, 1]],  X = [[0, 1],[1, 0]],
-  //   Y = i·[[0,-1],[1, 0]], Z = [[1, 0],[0,-1]]
-  const PAULI_GATES = {
-    I: [[[1, 0], [0, 0]], [[0, 0], [1, 0]]],
-    X: [[[0, 0], [1, 0]], [[1, 0], [0, 0]]],
-    Y: [[[0, 0], [0, -1]], [[0, 1], [0, 0]]],
-    Z: [[[1, 0], [0, 0]], [[0, 0], [-1, 0]]],
-  };
-
   // Code-type validation and parity-check matrix assembly registry.
   const CODE_TYPES = {
     "dual-css": {
@@ -321,29 +311,6 @@ export const QECCMath = (() => {
     return rrefGF2(M).rref.filter((row) => row.some((v) => v !== 0)).length;
   }
 
-  // Nullspace ker(M) over GF(2): returns basis vectors v satisfying M·v = 0 mod 2.
-  // Builds one basis vector per free (non-pivot) column by back-substituting RREF pivots.
-  function nullspaceGF2(M) {
-    const cols = M[0].length;
-    const { rref: R, pivotCols } = rrefGF2(M);
-
-    const freeCols = [];
-    for (let c = 0; c < cols; c++) {
-      if (!pivotCols.includes(c)) freeCols.push(c);
-    }
-
-    const basis = [];
-    for (const fc of freeCols) {
-      const v = new Array(cols).fill(0);
-      v[fc] = 1;
-      for (let i = 0; i < pivotCols.length; i++) {
-        v[pivotCols[i]] = R[i][fc];
-      }
-      basis.push(v);
-    }
-    return basis;
-  }
-
   // Horizontally stack two matrices [A | B].
   function hstack(A, B) {
     if (!A.length || !A[0] || A[0].length === 0) return clone(B);
@@ -362,31 +329,10 @@ export const QECCMath = (() => {
     return [...clone(A), ...clone(B)];
   }
 
-  // Block-diagonal concatenation: [A 0; 0 B].
-  // For CSS codes, X and Z stabilizers decouple into:
-  //   H = [ Hx   0 ]   (top rows = pure X stabilizers)
-  //       [  0  Hz ]   (bottom rows = pure Z stabilizers)
-  function blockDiag(A, B) {
-    const nA = A[0].length;
-    const nB = B[0].length;
-    const top = A.map((row) => [...row, ...new Array(nB).fill(0)]);
-    const bot = B.map((row) => [...new Array(nA).fill(0), ...row]);
-    return [...top, ...bot];
-  }
-
   // Build symplectic PCM H = [Hx | Hz] (m × 2N).
   // Columns 0..N-1 are X components; columns N..2N-1 are Z components.
   function buildSymplectic(Hx, Hz) {
     return hstack(Hx, Hz);
-  }
-
-  // Build CSS block-diagonal symplectic PCM H = [Hx 0; 0 Hz] ((mx+mz) × 2N).
-  // Used for dual-containing CSS (Hx = Hz) and non-dual CSS codes.
-  function buildBlockDiag(Hx, Hz) {
-    const mx = Hx.length;
-    const N = Hx[0].length;
-    const mz = Hz.length;
-    return vstack(hstack(Hx, zeros(mx, N)), hstack(zeros(mz, N), Hz));
   }
 
   // Symplectic Inner Product (SIP) validation.
@@ -845,15 +791,6 @@ export const QECCMath = (() => {
     });
   }
 
-  // Build the raw single-qubit syndrome table without degeneracy classification.
-  function buildRawSyndromeLUT(Hx, Hz) {
-    const N = Hx[0].length;
-    return enumerateSingleErrors(N).map((e) => {
-      const s = computeSyndrome(Hx, Hz, e.ex, e.ez);
-      return { label: e.label, syndrome: s, syndromeStr: s.join("") };
-    });
-  }
-
   // Build single-qubit (t=1) syndrome LUT with Knill-Laflamme degeneracy classification:
   //   correction    — Pauli string to apply (first error mapped to this syndrome)
   //   degeneracy    — null if unique, else comma-joined peer labels sharing the syndrome
@@ -1040,157 +977,8 @@ export const QECCMath = (() => {
     return { n, k, r, s, steps, dataQubits };
   }
 
-  // Complex Hilbert-Space Simulation
-  //
-  // Explicit 2^N × 2^N complex statevector/operator pipeline (practical for N <= 12):
-  //   1. buildStabilizerOps(Hx, Hz)     → [w_1, …, w_r]
-  //   2. buildCodespaceProjector(ws, N) → w_all = ∏ (I + w_i) / 2
-  //   3. buildKet0N(N)                  → |00…0⟩
-  //   4. encodeKet0L(w_all, ket0N)      → normalize(w_all |00…0⟩) = |0_L⟩
-
-  function cAdd([ar, ai], [br, bi]) {
-    return [ar + br, ai + bi];
-  }
-
-  function cMul([ar, ai], [br, bi]) {
-    return [ar * br - ai * bi, ar * bi + ai * br];
-  }
-
-  function cScale([r, i], s) {
-    return [r * s, i * s];
-  }
-
-  function cAbs2([r, i]) {
-    return r * r + i * i;
-  }
-
-  function cZeros(m, n) {
-    return Array.from({ length: m }, () => Array.from({ length: n }, () => [0, 0]));
-  }
-
-  function cEye(n) {
-    const M = cZeros(n, n);
-    for (let i = 0; i < n; i++) M[i][i] = [1, 0];
-    return M;
-  }
-
-  // Multiply two complex matrices A (m×k) and B (k×n).
-  function cMatMul(A, B) {
-    const m = A.length;
-    const k = A[0].length;
-    const n = B[0].length;
-    const C = cZeros(m, n);
-    for (let i = 0; i < m; i++) {
-      for (let j = 0; j < n; j++) {
-        for (let p = 0; p < k; p++) {
-          C[i][j] = cAdd(C[i][j], cMul(A[i][p], B[p][j]));
-        }
-      }
-    }
-    return C;
-  }
-
-  // Compute the Kronecker product A ⊗ B of two complex matrices.
-  function cKron(A, B) {
-    const m = A.length;
-    const n = A[0].length;
-    const p = B.length;
-    const q = B[0].length;
-    const C = cZeros(m * p, n * q);
-    for (let i = 0; i < m; i++) {
-      for (let j = 0; j < n; j++) {
-        for (let r = 0; r < p; r++) {
-          for (let s = 0; s < q; s++) {
-            C[i * p + r][j * q + s] = cMul(A[i][j], B[r][s]);
-          }
-        }
-      }
-    }
-    return C;
-  }
-
-  // Multiply complex matrix A (m×n) by column vector v (length n).
-  function cMatVec(A, v) {
-    const m = A.length;
-    const n = v.length;
-    const res = Array.from({ length: m }, () => [0, 0]);
-    for (let i = 0; i < m; i++) {
-      for (let j = 0; j < n; j++) {
-        res[i] = cAdd(res[i], cMul(A[i][j], v[j]));
-      }
-    }
-    return res;
-  }
-
-  // Build the 2^N × 2^N complex stabilizer operator for a single symplectic row.
-  function buildStabilizerOp(Hx_row, Hz_row) {
-    const N = Hx_row.length;
-    let op = null;
-    for (let j = 0; j < N; j++) {
-      const x = Hx_row[j];
-      const z = Hz_row[j];
-      let gate;
-      if (x === 1 && z === 1) gate = PAULI_GATES.Y;
-      else if (x === 1) gate = PAULI_GATES.X;
-      else if (z === 1) gate = PAULI_GATES.Z;
-      else gate = PAULI_GATES.I;
-      op = op === null ? gate : cKron(op, gate);
-    }
-    return op;
-  }
-
-  // Build all r complex stabilizer operators from Hx and Hz.
-  function buildStabilizerOps(Hx, Hz) {
-    return Hx.map((row, i) => buildStabilizerOp(row, Hz[i]));
-  }
-
-  // Build the codespace projector ∏ (I + w_i) / 2.
-  function buildCodespaceProjector(stabilizers, N) {
-    const dim = 1 << N;
-    let proj = cEye(dim);
-    for (const w of stabilizers) {
-      const Pi = cZeros(dim, dim);
-      for (let i = 0; i < dim; i++) {
-        for (let j = 0; j < dim; j++) {
-          const identity = i === j ? [1, 0] : [0, 0];
-          Pi[i][j] = cScale(cAdd(identity, w[i][j]), 0.5);
-        }
-      }
-      proj = cMatMul(proj, Pi);
-    }
-    return proj;
-  }
-
-  // Build the N-qubit computational zero state |00…0⟩.
-  function buildKet0N(N) {
-    const dim = 1 << N;
-    const ket = Array.from({ length: dim }, () => [0, 0]);
-    ket[0] = [1, 0];
-    return ket;
-  }
-
-  // Project |00…0⟩ onto the codespace and normalize to obtain |0_L⟩.
-  function encodeKet0L(wAll, ket0N) {
-    const ket = cMatVec(wAll, ket0N);
-    const norm = Math.sqrt(ket.reduce((acc, c) => acc + cAbs2(c), 0));
-    if (norm >= 1e-10) {
-      return ket.map((c) => cScale(c, 1 / norm));
-    }
-    // Fallback when |00…0⟩ is orthogonal to the codespace: scan basis columns of wAll
-    const dim = wAll.length;
-    for (let col = 1; col < dim; col++) {
-      const colVec = wAll.map((row) => row[col]);
-      const colNorm = Math.sqrt(colVec.reduce((acc, c) => acc + cAbs2(c), 0));
-      if (colNorm >= 1e-10) {
-        return colVec.map((c) => cScale(c, 1 / colNorm));
-      }
-    }
-    return ket;
-  }
-
   return {
     MAX_QUBITS,
-    PAULI_GATES,
     CODE_TYPES,
     PRESETS,
     parseMatrix,
@@ -1206,12 +994,9 @@ export const QECCMath = (() => {
     isZero,
     rrefGF2,
     rank,
-    nullspaceGF2,
     hstack,
     vstack,
-    blockDiag,
     buildSymplectic,
-    buildBlockDiag,
     checkSIP,
     computeNKr,
     pauliMulPhase,
@@ -1220,15 +1005,9 @@ export const QECCMath = (() => {
     computeDistance,
     enumerateSingleErrors,
     computeSyndrome,
-    buildRawSyndromeLUT,
     buildSyndromeLUT,
     checkSingleErrorCorrection,
     describeStabilizerCircuit,
     describeEncoderCircuit,
-    buildStabilizerOp,
-    buildStabilizerOps,
-    buildCodespaceProjector,
-    buildKet0N,
-    encodeKet0L,
   };
 })();

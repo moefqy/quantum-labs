@@ -151,63 +151,58 @@ class BlochExplorer extends UIComponent {
     };
   }
 
-  // Get references to DOM elements
+  // Bind DOM events and initialize the 3D Bloch sphere canvas
   bindEvents() {
     // Reset stale gate history from any previous session on reopen
     this.history.length = 0;
 
-    // We defer the 3D engine initialization so the canvas is fully in the DOM with proper dimensions
-    setTimeout(() => {
-      BlochSphere.init("bloch-canvas");
-      BlochSphere.setPreset("|0⟩");
+    BlochSphere.init("bloch-canvas");
+    BlochSphere.setPreset("|0⟩");
 
-      this.elements.presetBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const preset = btn.dataset.preset;
-          BlochSphere.setPreset(preset);
-          this.addHistory(preset);
-          this.elements.presetBtns.forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-        });
+    this.elements.presetBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = btn.dataset.preset;
+        BlochSphere.setPreset(preset);
+        this.addHistory(preset);
+        this.elements.presetBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
       });
+    });
 
-      this.bindSliders();
+    this.bindSliders();
 
-      this.elements.gateBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const gate = btn.dataset.gate;
-          if (btn.classList.contains("param-gate-btn")) {
-            this.showBexParamPopover(gate, btn);
-          } else {
-            BlochSphere.applyGate(gate);
-            this.addHistory(gate);
-            this.elements.presetBtns.forEach((b) =>
-              b.classList.remove("active"),
-            );
-          }
-        });
-      });
-
-      if (this.elements.resetBtn) {
-        this.elements.resetBtn.addEventListener("click", () => {
-          this.history.length = 0;
-          if (this.elements.historyEl) {
-            this.elements.historyEl.innerHTML =
-              '<span class="bex-history-empty">No gates applied yet</span>';
-          }
-          BlochSphere.setPreset("|0⟩");
+    this.elements.gateBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const gate = btn.dataset.gate;
+        if (btn.classList.contains("param-gate-btn")) {
+          this.showBexParamPopover(gate, btn);
+        } else {
+          BlochSphere.applyGate(gate);
+          this.addHistory(gate);
           this.elements.presetBtns.forEach((b) => b.classList.remove("active"));
-          const zeroBtn = this.container.querySelector('[data-preset="|0⟩"]');
-          if (zeroBtn) {
-            zeroBtn.classList.add("active");
-          }
-        });
-      }
+        }
+      });
+    });
 
-      UI.bindMobileToggle(".bex-controls");
-      App.bindTooltips();
-      UI.bindAccordions(this.container);
-    }, 50);
+    if (this.elements.resetBtn) {
+      this.elements.resetBtn.addEventListener("click", () => {
+        this.history.length = 0;
+        if (this.elements.historyEl) {
+          this.elements.historyEl.innerHTML =
+            '<span class="bex-history-empty">No gates applied yet</span>';
+        }
+        BlochSphere.setPreset("|0⟩");
+        this.elements.presetBtns.forEach((b) => b.classList.remove("active"));
+        const zeroBtn = this.container.querySelector('[data-preset="|0⟩"]');
+        if (zeroBtn) {
+          zeroBtn.classList.add("active");
+        }
+      });
+    }
+
+    UI.bindMobileToggle(".bex-controls");
+    App.bindTooltips();
+    UI.bindAccordions(this.container);
   }
 
   // Bind slider events

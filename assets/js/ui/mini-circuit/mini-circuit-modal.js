@@ -11,7 +11,7 @@ import { UI } from "../ui-helpers.js";
 import { App } from "../../app.js";
 
 // Ensure this matches the available gates in the builder
-export const CUSTOM_GATE_PALETTE_GATES = [
+const CUSTOM_GATE_PALETTE_GATES = [
   "H", "X", "Y", "Z", "S", "Sdg", "T", "Tdg", "Rx", "Ry", "Rz",
   "U", "U_mat",
   "CNOT", "CY", "CZ", "CP", "SWAP",

@@ -35,8 +35,13 @@ export function bindKeyboard(runSimulation) {
         document.getElementById("mini-circuit-cancel")?.click();
         return;
       }
-      if (document.getElementById("entanglement-modal")?.classList.contains("open")) {
-        document.getElementById("entanglement-modal-close")?.click();
+      if (document.getElementById("export-overlay")?.classList.contains("open")) {
+        document.getElementById("export-close")?.click();
+        return;
+      }
+      const openSubModal = document.querySelector(".ql-sub-modal.open");
+      if (openSubModal) {
+        openSubModal.querySelector(".ql-sub-modal-close")?.click();
         return;
       }
 

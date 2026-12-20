@@ -707,26 +707,24 @@ class CircuitBuilder extends UIComponent {
     EventBus.off("tool:closed", this._onToolClosed);
     EventBus.on("tool:closed", this._onToolClosed);
 
-    // Re-initialize the circuit builder inside the modal after rendering
-    setTimeout(() => {
-      this.initEditor();
-      CircuitRenderer.render();
-      ResultsPanel.init();
-      App.bindToolbar();
-      App.bindTooltips();
-      // Sync DOM controls with persisted AppState mode & shots
-      AppState.setMode(AppState.getMode());
-      AppState.setShots(AppState.getShots());
+    // Initialize editor, canvas, results panel, and toolbar synchronously after mount
+    this.initEditor();
+    CircuitRenderer.render();
+    ResultsPanel.init();
+    App.bindToolbar();
+    App.bindTooltips();
+    // Sync DOM controls with persisted AppState mode & shots
+    AppState.setMode(AppState.getMode());
+    AppState.setShots(AppState.getShots());
 
-      // Bind accordion headers (ql-accordion pattern)
-      const sidebar = this.container.querySelector("#sidebar");
-      if (sidebar) {
-        UI.bindAccordions(sidebar);
-      }
+    // Bind accordion headers (ql-accordion pattern)
+    const sidebar = this.container.querySelector("#sidebar");
+    if (sidebar) {
+      UI.bindAccordions(sidebar);
+    }
 
-      // Mobile controls toggle
-      UI.bindMobileToggle("#cb-controls-wrapper");
-    }, 50);
+    // Mobile controls toggle
+    UI.bindMobileToggle("#cb-controls-wrapper");
   }
 }
 
