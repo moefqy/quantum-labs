@@ -84,25 +84,44 @@ export function runQLDPCTests() {
   console.log("\n§ qLDPC Bivariate Bicycle (BB) Presets");
 
   const expectedBB = {
-    "bb-18-tiny":   { n: 18, k: 4, d: 4, wc: 6 },
-    "bb-72-ibm":    { n: 72, k: 12, d: 6, wc: 6 },
-    "bb-90-ibm":    { n: 90, k: 8, d: 10, wc: 6 },
-    "bb-108-ibm":   { n: 108, k: 8, d: 10, wc: 6 },
-    "bb-144-gross": { n: 144, k: 12, d: 12, wc: 6 },
+    "bb-18-tiny":   { n: 18, k: 4, d: 4, dExact: true, dX: 4, dZ: 4, lb: 4, wc: 6 },
+    "bb-72-ibm":    { n: 72, k: 12, d: 6, dExact: true, dX: 6, dZ: 6, lb: 6, wc: 6 },
+    "bb-90-ibm":    { n: 90, k: 8, d: "≤10", dExact: false, dX: 10, dZ: 10, lb: 6, wc: 6 },
+    "bb-108-ibm":   { n: 108, k: 8, d: "≤10", dExact: false, dX: 10, dZ: 10, lb: 6, wc: 6 },
+    "bb-144-gross": { n: 144, k: 12, d: "≤12", dExact: false, dX: 12, dZ: 12, lb: 6, wc: 6 },
   };
 
   for (const [id, exp] of Object.entries(expectedBB)) {
     const code = buildPreset(id);
-    test(`${id}: exact [[${exp.n},${exp.k},${exp.d}]], wt-${exp.wc}, CSS valid`, () => {
+    test(`${id}: dynamic [[${exp.n},${exp.k},${exp.d}]], wt-${exp.wc}, CSS valid`, () => {
       expect(code.n).toBe(exp.n);
       expect(code.k).toBe(exp.k);
       expect(code.d).toBe(exp.d);
+      expect(code.dExact).toBe(exp.dExact);
+      expect(code.dX).toBe(exp.dX);
+      expect(code.dZ).toBe(exp.dZ);
+      expect(code.dLowerBound).toBe(exp.lb);
       expect(code.wc).toBe(exp.wc);
       expect(code.ortho).toBe(true);
       expect(code.xLogicals.length).toBe(exp.k);
       expect(code.zLogicals.length).toBe(exp.k);
     });
   }
+
+  test("No hardcoded preset dKnown shortcuts remain and builders ignore extra override arguments", () => {
+    for (const [id, p] of Object.entries(QLDPCMath.PRESETS)) {
+      expect("dKnown" in p, `${id} should not contain hardcoded dKnown: `).toBe(false);
+    }
+    const hgp = QLDPCMath.buildHGP([[1, 1, 0], [0, 1, 1]], [[1, 1, 0], [0, 1, 1]], 99);
+    expect(hgp.d).toBe(3);
+    const bb = QLDPCMath.buildBB(
+      3, 3, "1 + x + y^2", "1 + y + x^2",
+      QLDPCMath.parsePolynomial("1 + x + y^2"),
+      QLDPCMath.parsePolynomial("1 + y + x^2"),
+      99,
+    );
+    expect(bb.d).toBe(4);
+  });
 
   test("MAX_QUBITS cap equals 144 (Gross Code ceiling)", () => {
     expect(QLDPCMath.MAX_QUBITS).toBe(144);
@@ -165,18 +184,21 @@ export function runQLDPCTests() {
     expect(QLDPCBlockModal.formatPolynomialTex("x^-3   y^-1 + 1")).toBe("x^{-3} y^{-1} + 1");
     expect(QLDPCBlockModal.formatPolynomialTex("x^-0 + y^0")).toBe("x^{0} + y^{0}");
 
-    // Transpose Gross Code A^T = x^-3 + y^-1 + y^-2, B^T = y^-3 + x^-1 + x^-2 matches [[144, 12, 12]]
+    // Transpose Gross Code A^T = x^-3 + y^-1 + y^-2, B^T = y^-3 + x^-1 + x^-2 dynamically discovers d <= 12 (lb 6)
     const grossT = QLDPCMath.buildBB(12, 6, "x^-3 + y^-1 + y^-2", "y^-3 + x^-1 + x^-2", aNeg, bNeg);
     expect(grossT.n).toBe(144);
     expect(grossT.k).toBe(12);
-    expect(grossT.d).toBe(12);
-    expect(grossT.dExact).toBe(true);
+    expect(grossT.d).toBe("≤12");
+    expect(grossT.dX).toBe(12);
+    expect(grossT.dZ).toBe(12);
+    expect(grossT.dLowerBound).toBe(6);
+    expect(grossT.dExact).toBe(false);
     expect(grossT.wc).toBe(6);
     expect(grossT.ortho).toBe(true);
     expect(grossT.meta.hasToricLayout).toBe(true);
     assertBBToricCouplers(grossT);
 
-    // Transpose BB-72 Code using unicode superscript minus matches [[72, 12, 6]]
+    // Transpose BB-72 Code using unicode superscript minus dynamically certifies exact [[72, 12, 6]]
     const bb72T = QLDPCMath.buildBB(
       6,
       6,
@@ -188,6 +210,8 @@ export function runQLDPCTests() {
     expect(bb72T.n).toBe(72);
     expect(bb72T.k).toBe(12);
     expect(bb72T.d).toBe(6);
+    expect(bb72T.dX).toBe(6);
+    expect(bb72T.dZ).toBe(6);
     expect(bb72T.dExact).toBe(true);
     expect(bb72T.wc).toBe(6);
     expect(bb72T.ortho).toBe(true);
@@ -282,15 +306,18 @@ export function runQLDPCTests() {
     expect(shor.dExact).toBe(true);
   });
 
-  test("BB polynomial reduction mod 2 and ring-automorphism isomorphisms preserve [[144,12,12]]", () => {
+  test("BB polynomial reduction mod 2 and ring-automorphism isomorphisms dynamically preserve Gross bounds", () => {
     // Duplicate monomial x^5 + x^5 cancels mod 2; swapped & monomial-shifted Gross code
     const aTerms = QLDPCMath.parsePolynomial("x^5 + x^5 + y^4 + x*y + x^2*y");
     const bTerms = QLDPCMath.parsePolynomial("x^4 + x*y + x*y^2");
     const isoGross = QLDPCMath.buildBB(12, 6, "y^4 + x*y + x^2*y", "x^4 + x*y + x*y^2", aTerms, bTerms);
     expect(isoGross.n).toBe(144);
     expect(isoGross.k).toBe(12);
-    expect(isoGross.d).toBe(12);
-    expect(isoGross.dExact).toBe(true);
+    expect(isoGross.d).toBe("≤12");
+    expect(isoGross.dX).toBe(12);
+    expect(isoGross.dZ).toBe(12);
+    expect(isoGross.dLowerBound).toBe(6);
+    expect(isoGross.dExact).toBe(false);
 
     // Axis-swapped (l, m) = (6, 12) with x <-> y
     const swapGross = QLDPCMath.buildBB(
@@ -303,8 +330,11 @@ export function runQLDPCTests() {
     );
     expect(swapGross.n).toBe(144);
     expect(swapGross.k).toBe(12);
-    expect(swapGross.d).toBe(12);
-    expect(swapGross.dExact).toBe(true);
+    expect(swapGross.d).toBe("≤12");
+    expect(swapGross.dX).toBe(12);
+    expect(swapGross.dZ).toBe(12);
+    expect(swapGross.dLowerBound).toBe(6);
+    expect(swapGross.dExact).toBe(false);
 
     // Simultaneous inversion (x, y) -> (x^-1, y^-1) on Gross code: A^T = x^9 + y^5 + y^4, B^T = y^3 + x^11 + x^10
     const invGross = QLDPCMath.buildBB(
@@ -317,8 +347,11 @@ export function runQLDPCTests() {
     );
     expect(invGross.n).toBe(144);
     expect(invGross.k).toBe(12);
-    expect(invGross.d).toBe(12);
-    expect(invGross.dExact).toBe(true);
+    expect(invGross.d).toBe("≤12");
+    expect(invGross.dX).toBe(12);
+    expect(invGross.dZ).toBe(12);
+    expect(invGross.dLowerBound).toBe(6);
+    expect(invGross.dExact).toBe(false);
 
     // Zero-polynomial BB code (A = x+x, B = y+y) has exact d = 1 (never impossible "≤1")
     const zeroBB = QLDPCMath.buildBB(3, 3, "x + x", "y + y", [[1, 0], [1, 0]], [[0, 1], [0, 1]]);
@@ -326,6 +359,139 @@ export function runQLDPCTests() {
     expect(zeroBB.k).toBe(18);
     expect(zeroBB.d).toBe(1);
     expect(zeroBB.dExact).toBe(true);
+  });
+
+  test("Dynamic distance solver certifies non-preset BB and large Custom CSS codes and modal formats bounds honestly", () => {
+    // Non-preset (4,2) weight-6 BB code [[72, 2, 6]]: dynamically proven exact d = 6, NOT a (3,3) depth-7 schedule
+    const bb42 = QLDPCMath.buildBB(
+      6,
+      6,
+      "x^3 + y + y^2 + y^3",
+      "y^3 + x",
+      QLDPCMath.parsePolynomial("x^3 + y + y^2 + y^3"),
+      QLDPCMath.parsePolynomial("y^3 + x"),
+    );
+    expect(bb42.n).toBe(72);
+    expect(bb42.k).toBe(2);
+    expect(bb42.wcX).toBe(6);
+    expect(bb42.wcZ).toBe(6);
+    expect(bb42.d).toBe(6);
+    expect(bb42.dExact).toBe(true);
+    expect(QLDPCBlockModal.hasBalancedBBDepth7Schedule(bb42)).toBe(false);
+    expect(QLDPCBlockModal.hasBalancedBBDepth7Schedule(buildPreset("bb-144-gross"))).toBe(true);
+
+    // Direct sum of 4 Steane codes as Custom CSS (N=28, dim(ker)=16 > 14): dynamically proven exact d = 3
+    const steaneH = [
+      [1, 0, 0, 1, 0, 1, 1],
+      [0, 1, 0, 1, 1, 0, 1],
+      [0, 0, 1, 0, 1, 1, 1],
+    ];
+    const block4 = [];
+    for (let b = 0; b < 4; b++) {
+      for (const row of steaneH) {
+        const full = new Array(28).fill(0);
+        for (let c = 0; c < 7; c++) full[b * 7 + c] = row[c];
+        block4.push(full);
+      }
+    }
+    const steane4 = QLDPCMath.buildCustomCSS(block4, block4);
+    expect(steane4.n).toBe(28);
+    expect(steane4.k).toBe(4);
+    expect(steane4.d).toBe(3);
+    expect(steane4.dExact).toBe(true);
+
+    // Modal distance TeX renders exact bb-72 and certified lower+ISD upper bounds on Gross code
+    expect(QLDPCBlockModal.formatDistanceTex(buildPreset("bb-72-ibm"))).toBe("d_X = 6, \\quad d_Z = 6 \\;\\implies\\; d = 6");
+    expect(QLDPCBlockModal.formatDistanceTex(buildPreset("bb-144-gross"))).toBe(
+      "6 \\le d_X = d_Z \\le 12 \\;\\text{(exact lower bound,\\; ISD upper bound)}",
+    );
+
+    // HGP with large classical nullspace k1 = 17 > 14 ([18, 17, 2] parity x [3, 1, 3] rep -> [[56, 17, 2]])
+    // dynamically certifies exact d1 = 2 and preserves full Tillich-Zemor breakdown
+    const h1LargeK = [new Array(18).fill(1)];
+    const h2Rep = [[1, 1, 0], [0, 1, 1]];
+    const hgpLargeK = QLDPCMath.buildHGP(h1LargeK, h2Rep);
+    expect(hgpLargeK.n).toBe(56);
+    expect(hgpLargeK.k).toBe(17);
+    expect(hgpLargeK.meta.d1).toBe(2);
+    expect(hgpLargeK.meta.d2).toBe(3);
+    expect(hgpLargeK.dX).toBe(3);
+    expect(hgpLargeK.dZ).toBe(2);
+    expect(hgpLargeK.d).toBe(2);
+    expect(hgpLargeK.dExact).toBe(true);
+    expect(QLDPCBlockModal.formatDistanceTex(hgpLargeK)).toBe("d_X = d_2 = 3, \\quad d_Z = d_1 = 2 \\;\\implies\\; d = 2");
+
+    // Unstructured 82-qubit Custom CSS (two [[41, 1, 5]] surface codes, N = 82 > 48, dim(ker) = 42 > 14)
+    // dynamically certifies exact d = 5 via w <= 4 Meet-in-the-Middle + QDistRnd ISD
+    const rep5 = [
+      [1, 1, 0, 0, 0],
+      [0, 1, 1, 0, 0],
+      [0, 0, 1, 1, 0],
+      [0, 0, 0, 1, 1],
+    ];
+    const surf41 = QLDPCMath.buildHGP(rep5, rep5);
+    const hx82 = [];
+    const hz82 = [];
+    for (let b = 0; b < 2; b++) {
+      for (const row of surf41.Hx) {
+        const full = new Array(82).fill(0);
+        for (let c = 0; c < 41; c++) full[b * 41 + c] = row[c];
+        hx82.push(full);
+      }
+      for (const row of surf41.Hz) {
+        const full = new Array(82).fill(0);
+        for (let c = 0; c < 41; c++) full[b * 41 + c] = row[c];
+        hz82.push(full);
+      }
+    }
+    const css82 = QLDPCMath.buildCustomCSS(hx82, hz82);
+    expect(css82.n).toBe(82);
+    expect(css82.k).toBe(2);
+    expect(css82.d).toBe(5);
+    expect(css82.dExact).toBe(true);
+  });
+
+  test("Permuted and reversed cyclic ring HGP seeds preserve periodic 2D layout while disjoint rings stay non-periodic", () => {
+    const ring4 = [
+      [1, 1, 0, 0],
+      [0, 1, 1, 0],
+      [0, 0, 1, 1],
+      [1, 0, 0, 1],
+    ];
+    const ring4Rev = [
+      [1, 0, 0, 1],
+      [1, 1, 0, 0],
+      [0, 1, 1, 0],
+      [0, 0, 1, 1],
+    ];
+    const ring4Perm = [ring4[2], ring4[0], ring4[3], ring4[1]];
+    const ring4ColPerm = ring4.map((row) => [row[2], row[0], row[3], row[1]]);
+
+    for (const [H1, H2] of [[ring4Rev, ring4Rev], [ring4Perm, ring4ColPerm]]) {
+      const code = QLDPCMath.buildHGP(H1, H2);
+      expect(code.periodicX).toBe(true);
+      expect(code.periodicY).toBe(true);
+      for (const [sups, coords] of [[code.xSup, code.xCoords], [code.zSup, code.zCoords]]) {
+        for (let r = 0; r < sups.length; r++) {
+          for (const q of sups[r]) {
+            expect(Math.abs(toricDist(code, coords[r], code.dataCoords[q]) - 1.0) < 1e-9).toBe(true);
+          }
+        }
+      }
+    }
+
+    // Two disjoint 3-cycles (6x6) are NOT a single cyclic ring
+    const twoRings = [
+      [1, 1, 0, 0, 0, 0],
+      [0, 1, 1, 0, 0, 0],
+      [1, 0, 1, 0, 0, 0],
+      [0, 0, 0, 1, 1, 0],
+      [0, 0, 0, 0, 1, 1],
+      [0, 0, 0, 1, 0, 1],
+    ];
+    const disjoint = QLDPCMath.buildHGP(twoRings, twoRings);
+    expect(disjoint.periodicX).toBe(false);
+    expect(disjoint.periodicY).toBe(false);
   });
 
   test("BB Lemma 4 toric layout gives exactly 4 local + 2 long-range couplers on all 5 BB presets", () => {
@@ -391,9 +557,9 @@ export function runQLDPCTests() {
     expect(Array.from(res.corr)).toEqual([1, 0]);
     expect(Array.from(res.posteriorLLR).every((v) => Number.isFinite(v))).toBe(true);
 
-    // Extreme p values (0, 1) are safely clamped without Infinity/NaN
+    // Extreme p values (0, 1) and invalid alpha are safely sanitized without Infinity/NaN
     const resZeroP = QLDPCDecoder.decodeMinSumBP(sups, err, rxObj, { p: 0 });
-    const resOneP = QLDPCDecoder.decodeMinSumBP(sups, err, rxObj, { p: 1 });
+    const resOneP = QLDPCDecoder.decodeMinSumBP(sups, err, rxObj, { p: 1, alpha: NaN });
     expect(Array.from(resZeroP.posteriorLLR).every((v) => Number.isFinite(v))).toBe(true);
     expect(Array.from(resOneP.posteriorLLR).every((v) => Number.isFinite(v))).toBe(true);
 

@@ -33,7 +33,6 @@ export const QLDPCMath = (() => {
       name: "[[13, 1, 3]] Surface Code",
       codeType: "Hypergraph Product",
       family: "hgp",
-      dKnown: 3,
       h1: "1 1 0\n0 1 1",
       h2: "1 1 0\n0 1 1",
       query: "qldpc=hgp&h1=1+1+0%0A0+1+1&h2=1+1+0%0A0+1+1",
@@ -43,7 +42,6 @@ export const QLDPCMath = (() => {
       name: "[[18, 2, 3]] Toric Code",
       codeType: "Hypergraph Product",
       family: "hgp",
-      dKnown: 3,
       h1: "1 1 0\n0 1 1\n1 0 1",
       h2: "1 1 0\n0 1 1\n1 0 1",
       query: "qldpc=hgp&h1=1+1+0%0A0+1+1%0A1+0+1&h2=1+1+0%0A0+1+1%0A1+0+1",
@@ -53,7 +51,6 @@ export const QLDPCMath = (() => {
       name: "[[27, 4, 3]] Hamming × Rep",
       codeType: "Hypergraph Product",
       family: "hgp",
-      dKnown: 3,
       h1: "1 0 0 1 0 1 1\n0 1 0 1 1 0 1\n0 0 1 0 1 1 1",
       h2: "1 1 0\n0 1 1",
       query: "qldpc=hgp&h1=1+0+0+1+0+1+1%0A0+1+0+1+1+0+1%0A0+0+1+0+1+1+1&h2=1+1+0%0A0+1+1",
@@ -63,7 +60,6 @@ export const QLDPCMath = (() => {
       name: "[[58, 16, 3]] Hamming × Hamming",
       codeType: "Hypergraph Product",
       family: "hgp",
-      dKnown: 3,
       h1: "1 0 0 1 0 1 1\n0 1 0 1 1 0 1\n0 0 1 0 1 1 1",
       h2: "1 0 0 1 0 1 1\n0 1 0 1 1 0 1\n0 0 1 0 1 1 1",
       query: "qldpc=hgp&h1=1+0+0+1+0+1+1%0A0+1+0+1+1+0+1%0A0+0+1+0+1+1+1&h2=1+0+0+1+0+1+1%0A0+1+0+1+1+0+1%0A0+0+1+0+1+1+1",
@@ -73,7 +69,6 @@ export const QLDPCMath = (() => {
       name: "[[18, 4, 4]] Tiny BB Code",
       codeType: "Bivariate Bicycle",
       family: "bb",
-      dKnown: 4,
       l: 3,
       m: 3,
       a: "1 + x + y^2",
@@ -85,7 +80,6 @@ export const QLDPCMath = (() => {
       name: "[[72, 12, 6]] IBM BB Code",
       codeType: "Bivariate Bicycle",
       family: "bb",
-      dKnown: 6,
       l: 6,
       m: 6,
       a: "x^3 + y + y^2",
@@ -97,7 +91,6 @@ export const QLDPCMath = (() => {
       name: "[[90, 8, 10]] IBM BB Code",
       codeType: "Bivariate Bicycle",
       family: "bb",
-      dKnown: 10,
       l: 15,
       m: 3,
       a: "x^9 + y + y^2",
@@ -109,7 +102,6 @@ export const QLDPCMath = (() => {
       name: "[[108, 8, 10]] IBM BB Code",
       codeType: "Bivariate Bicycle",
       family: "bb",
-      dKnown: 10,
       l: 9,
       m: 6,
       a: "x^3 + y + y^2",
@@ -121,7 +113,6 @@ export const QLDPCMath = (() => {
       name: "[[144, 12, 12]] Gross Code",
       codeType: "Bivariate Bicycle",
       family: "bb",
-      dKnown: 12,
       l: 12,
       m: 6,
       a: "x^3 + y + y^2",
@@ -444,32 +435,23 @@ export const QLDPCMath = (() => {
     return true;
   }
 
-  // Compute exact classical code distance via Gray-code nullspace search when dim <= 14.
-  function computeClassicalDistance(H) {
+  // Dynamically compute exact or bounded classical code distance for any binary check matrix H.
+  function computeDynamicClassicalDistance(H) {
     const cols = H[0].length;
     const rr = rrefGF2(H, cols);
     const ker = nullspaceGF2(rr, cols);
-    if (ker.length === 0) return Infinity;
-    if (ker.length > 14) return null;
-
-    let best = cols + 1;
-    const v = new Uint8Array(cols);
-    let prevGray = 0;
-    const total = 1 << ker.length;
-    for (let i = 1; i < total; i++) {
-      const gray = i ^ (i >> 1);
-      const diff = gray ^ prevGray;
-      prevGray = gray;
-      const bit = 31 - Math.clz32(diff);
-      const basisRow = ker[bit];
-      let w = 0;
-      for (let c = 0; c < cols; c++) {
-        v[c] ^= basisRow[c];
-        w += v[c];
-      }
-      if (w < best) best = w;
+    if (ker.length === 0) {
+      return { lb: Infinity, ub: Infinity, exact: true };
     }
-    return best;
+    const emptyRref = { rref: [], piv: [], rank: 0 };
+    return computeDynamicSectorDistance(H, emptyRref, rr, ker, cols, 0);
+  }
+
+  // Compute exact classical code distance when dynamically certified (exact for dim <= 14 or d <= 5).
+  function computeClassicalDistance(H) {
+    const res = computeDynamicClassicalDistance(H);
+    if (res.ub === Infinity) return Infinity;
+    return res.exact ? res.ub : null;
   }
 
   // Compute exact minimum logical weight over ker(H_other) \ rowspace(H_same) when dim <= 14.
@@ -620,58 +602,304 @@ export const QLDPCMath = (() => {
     });
   }
 
-  // Canonicalize a BB polynomial modulo (l, m) and monomial shifts for isomorphism matching.
-  function canonicalBBPolyKey(l, m, terms) {
-    const red = reducePolynomialTerms(terms, l, m);
-    if (red.length === 0) return "";
-    let best = null;
-    for (const [sx, sy] of red) {
-      const shifted = red
-        .map(([dx, dy]) => {
-          const nx = (((dx - sx) % l) + l) % l;
-          const ny = (((dy - sy) % m) + m) % m;
-          return `${nx},${ny}`;
-        })
-        .sort()
-        .join("|");
-      if (best === null || shifted < best) best = shifted;
+  // Dynamic BigInt Distance Solver (Pryadko QDistRnd ISD + Exact Meet-in-the-Middle)
+
+  // Count set bits in a non-negative BigInt bitmask.
+  function popcountBig(x) {
+    let count = 0;
+    let v = x;
+    while (v > 0n) {
+      v &= v - 1n;
+      count++;
+    }
+    return count;
+  }
+
+  // Pack binary matrix rows into BigInt bitmasks of width n.
+  function packRowsBig(rows, n) {
+    return rows.map((row) => {
+      let mask = 0n;
+      for (let c = 0; c < n; c++) {
+        if (row[c]) mask |= 1n << BigInt(c);
+      }
+      return mask;
+    });
+  }
+
+  // Convert a GF(2) RREF object into BigInt bitmask form for O(rank) membership tests.
+  function packRrefBig(rrefObj, n) {
+    return {
+      rref: packRowsBig(rrefObj.rref, n),
+      piv: rrefObj.piv,
+      rank: rrefObj.rank,
+    };
+  }
+
+  // Test whether a BigInt bitmask lies in the GF(2) rowspace of a packed RREF matrix.
+  function inRowSpaceBig(vec, rrefBig) {
+    let v = vec;
+    const { rref, piv } = rrefBig;
+    for (let i = 0; i < piv.length; i++) {
+      if ((v >> BigInt(piv[i])) & 1n) v ^= rref[i];
+    }
+    return v === 0n;
+  }
+
+  // Deterministic Randomized ISD (Pryadko QDistRnd) upper bound on minimum logical weight in one sector.
+  function findUpperBoundISD(Hcheck, rrefSameBig, n, initBest, trials = 80) {
+    const m = Hcheck.length;
+    const Hbig = packRowsBig(Hcheck, n);
+    const cols = new Int32Array(n);
+    for (let i = 0; i < n; i++) cols[i] = i;
+
+    let rng = 0x9e3779b9;
+    const nextRand = () => {
+      rng ^= rng << 13;
+      rng ^= rng >>> 17;
+      rng ^= rng << 5;
+      return rng >>> 0;
+    };
+
+    let best = initBest;
+    if (best <= 1) return best;
+
+    const mat = new Array(m);
+    const pivCol = new Int32Array(m);
+    const isPiv = new Uint8Array(n);
+
+    for (let t = 0; t < trials; t++) {
+      for (let i = n - 1; i > 0; i--) {
+        const j = nextRand() % (i + 1);
+        const tmp = cols[i];
+        cols[i] = cols[j];
+        cols[j] = tmp;
+      }
+
+      for (let r = 0; r < m; r++) mat[r] = Hbig[r];
+      isPiv.fill(0);
+
+      let rank = 0;
+      for (let k = 0; k < n && rank < m; k++) {
+        const c = cols[k];
+        const bit = 1n << BigInt(c);
+        let found = -1;
+        for (let r = rank; r < m; r++) {
+          if (mat[r] & bit) {
+            found = r;
+            break;
+          }
+        }
+        if (found === -1) continue;
+        if (found !== rank) {
+          const tmp = mat[rank];
+          mat[rank] = mat[found];
+          mat[found] = tmp;
+        }
+        const prow = mat[rank];
+        for (let r = 0; r < m; r++) {
+          if (r !== rank && (mat[r] & bit)) mat[r] ^= prow;
+        }
+        pivCol[rank] = c;
+        isPiv[c] = 1;
+        rank++;
+      }
+
+      for (let k = 0; k < n; k++) {
+        const fc = cols[k];
+        if (isPiv[fc]) continue;
+        const fbit = 1n << BigInt(fc);
+        let v = fbit;
+        for (let r = 0; r < rank; r++) {
+          if (mat[r] & fbit) v |= 1n << BigInt(pivCol[r]);
+        }
+        const w = popcountBig(v);
+        if (w < best && !inRowSpaceBig(v, rrefSameBig)) {
+          best = w;
+          if (best === 1) return 1;
+        }
+      }
     }
     return best;
   }
 
-  // Match known proven preset distances under BB monomial shifts, A/B swaps, axis swaps, and inversions.
-  function matchPresetDistance(family, meta) {
-    if (family === "bb") {
-      const variants = [];
-      const signs = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
-      for (const swapAxes of [false, true]) {
-        const vl = swapAxes ? meta.m : meta.l;
-        const vm = swapAxes ? meta.l : meta.m;
-        for (const [sx, sy] of signs) {
-          const mapTerms = (terms) =>
-            terms.map(([dx, dy]) => (swapAxes ? [sy * dy, sx * dx] : [sx * dx, sy * dy]));
-          variants.push({
-            l: vl,
-            m: vm,
-            aKey: canonicalBBPolyKey(vl, vm, mapTerms(meta.aTerms)),
-            bKey: canonicalBBPolyKey(vl, vm, mapTerms(meta.bTerms)),
-          });
+  // Exact Meet-in-the-Middle low-weight logical certifier using single coset representatives per syndrome.
+  // For BB codes (bbHalfN = N), translation anchors {0, N} certify exact weights up to 5 losslessly.
+  function findExactMinWeightUpTo(Hcheck, rrefSameBig, n, maxW, bbHalfN = 0) {
+    if (maxW < 1) return null;
+    const m = Hcheck.length;
+    const colSyn = new Array(n).fill(0n);
+    for (let r = 0; r < m; r++) {
+      const row = Hcheck[r];
+      const rbit = 1n << BigInt(r);
+      for (let c = 0; c < n; c++) {
+        if (row[c]) colSyn[c] |= rbit;
+      }
+    }
+    const bitMask = Array.from({ length: n }, (_, c) => 1n << BigInt(c));
+
+    if (bbHalfN > 0) {
+      const anchors = [
+        { a: 0, start: 1, end: n },
+        { a: bbHalfN, start: bbHalfN + 1, end: n },
+      ];
+
+      // Weight 1
+      for (const { a } of anchors) {
+        if (colSyn[a] === 0n && !inRowSpaceBig(bitMask[a], rrefSameBig)) return 1;
+      }
+      if (maxW < 2) return null;
+
+      // Weight 2
+      for (const { a, start, end } of anchors) {
+        const sa = colSyn[a];
+        const ma = bitMask[a];
+        for (let i = start; i < end; i++) {
+          if (colSyn[i] === sa && !inRowSpaceBig(ma | bitMask[i], rrefSameBig)) return 2;
         }
       }
-      for (const p of Object.values(PRESETS)) {
-        if (p.family !== "bb") continue;
-        const pA = canonicalBBPolyKey(p.l, p.m, parsePolynomial(p.a));
-        const pB = canonicalBBPolyKey(p.l, p.m, parsePolynomial(p.b));
-        for (const v of variants) {
-          if (p.l === v.l && p.m === v.m) {
-            if ((pA === v.aKey && pB === v.bKey) || (pA === v.bKey && pB === v.aKey)) {
-              return p.dKnown;
-            }
+      if (maxW < 3) return null;
+
+      // Weight 3: single coset rep per 1-bit syndrome (all same-syndrome pairs are stabilizer-equivalent since w <= 2 passed)
+      const map1 = new Map();
+      for (let i = 1; i < n; i++) {
+        if (!map1.has(colSyn[i])) map1.set(colSyn[i], bitMask[i]);
+      }
+      for (const { a, start, end } of anchors) {
+        const sa = colSyn[a];
+        const ma = bitMask[a];
+        for (let i = start; i < end; i++) {
+          const rep = map1.get(sa ^ colSyn[i]);
+          if (rep !== undefined && !inRowSpaceBig(ma ^ bitMask[i] ^ rep, rrefSameBig)) return 3;
+        }
+      }
+      if (maxW < 4) return null;
+
+      // Build 2-bit coset table: any non-stabilizer collision immediately yields a weight-4 logical
+      const map2 = new Map();
+      for (let i = 1; i < n; i++) {
+        const si = colSyn[i];
+        const mi = bitMask[i];
+        for (let j = i + 1; j < n; j++) {
+          const sij = si ^ colSyn[j];
+          const mij = mi | bitMask[j];
+          const prev = map2.get(sij);
+          if (prev === undefined) {
+            map2.set(sij, mij);
+          } else if (!inRowSpaceBig(prev ^ mij, rrefSameBig)) {
+            return 4;
           }
+        }
+      }
+
+      // Weight 4: anchor + 1 bit vs 2-bit coset table
+      for (const { a, start, end } of anchors) {
+        const sa = colSyn[a];
+        const ma = bitMask[a];
+        for (let i = start; i < end; i++) {
+          const rep = map2.get(sa ^ colSyn[i]);
+          if (rep !== undefined && !inRowSpaceBig(ma ^ bitMask[i] ^ rep, rrefSameBig)) return 4;
+        }
+      }
+      if (maxW < 5) return null;
+
+      // Weight 5: anchor + 2 bits vs 2-bit coset table
+      for (const { a, start, end } of anchors) {
+        const sa = colSyn[a];
+        const ma = bitMask[a];
+        for (let i = start; i < end; i++) {
+          const sai = sa ^ colSyn[i];
+          const mai = ma | bitMask[i];
+          for (let j = i + 1; j < end; j++) {
+            const rep = map2.get(sai ^ colSyn[j]);
+            if (rep !== undefined && !inRowSpaceBig(mai ^ bitMask[j] ^ rep, rrefSameBig)) return 5;
+          }
+        }
+      }
+      return null;
+    }
+
+    // General CSS (no translation symmetry): exact weights 1..4
+    for (let i = 0; i < n; i++) {
+      if (colSyn[i] === 0n && !inRowSpaceBig(bitMask[i], rrefSameBig)) return 1;
+    }
+    if (maxW < 2) return null;
+
+    for (let i = 0; i < n; i++) {
+      const si = colSyn[i];
+      const mi = bitMask[i];
+      for (let j = i + 1; j < n; j++) {
+        if (colSyn[j] === si && !inRowSpaceBig(mi | bitMask[j], rrefSameBig)) return 2;
+      }
+    }
+    if (maxW < 3) return null;
+
+    const map1 = new Map();
+    for (let i = 0; i < n; i++) {
+      if (!map1.has(colSyn[i])) map1.set(colSyn[i], bitMask[i]);
+    }
+    for (let i = 0; i < n; i++) {
+      const si = colSyn[i];
+      const mi = bitMask[i];
+      for (let j = i + 1; j < n; j++) {
+        const rep = map1.get(si ^ colSyn[j]);
+        if (rep !== undefined && !inRowSpaceBig(mi ^ bitMask[j] ^ rep, rrefSameBig)) return 3;
+      }
+    }
+    if (maxW < 4) return null;
+
+    const map2 = new Map();
+    for (let i = 0; i < n; i++) {
+      const si = colSyn[i];
+      const mi = bitMask[i];
+      for (let j = i + 1; j < n; j++) {
+        const sij = si ^ colSyn[j];
+        const mij = mi | bitMask[j];
+        const prev = map2.get(sij);
+        if (prev === undefined) {
+          map2.set(sij, mij);
+        } else if (!inRowSpaceBig(prev ^ mij, rrefSameBig)) {
+          return 4;
         }
       }
     }
     return null;
+  }
+
+  // Dynamically compute exact or bounded sector distance using exact search, QDistRnd ISD, and Meet-in-the-Middle.
+  function computeDynamicSectorDistance(Hcheck, rrefSame, rrefOther, basisLogicals, n, bbHalfN = 0) {
+    if (n - rrefOther.rank <= 14) {
+      const ex = computeExactSectorDistance(rrefSame, rrefOther, n, 14);
+      if (ex !== null && Number.isFinite(ex)) {
+        return { lb: ex, ub: ex, exact: true };
+      }
+    }
+
+    const rrefSameBig = packRrefBig(rrefSame, n);
+    let initBest = n + 1;
+    for (const v of basisLogicals) {
+      let w = 0;
+      for (let c = 0; c < n; c++) w += v[c];
+      if (w > 0 && w < initBest) initBest = w;
+    }
+
+    const ub = findUpperBoundISD(Hcheck, rrefSameBig, n, initBest, 80);
+    if (!Number.isFinite(ub) || ub > n) {
+      return { lb: 1, ub: null, exact: false };
+    }
+    if (ub === 1) {
+      return { lb: 1, ub: 1, exact: true };
+    }
+
+    const exactCap = bbHalfN > 0 ? 5 : 4;
+    const maxCheck = Math.min(ub - 1, exactCap);
+    const exactLow = findExactMinWeightUpTo(Hcheck, rrefSameBig, n, maxCheck, bbHalfN);
+    if (exactLow !== null) {
+      return { lb: exactLow, ub: exactLow, exact: true };
+    }
+    if (ub <= maxCheck + 1) {
+      return { lb: ub, ub, exact: true };
+    }
+    return { lb: maxCheck + 1, ub, exact: false };
   }
 
   // Code Analysis & Finalization
@@ -718,49 +946,57 @@ export const QLDPCMath = (() => {
       zLogicals = paired.zLogicals.map((v) => reduceWeightModStabilizers(v, Hz));
     }
 
-    let d = raw.d;
+    let d = raw.d ?? null;
     let dX = raw.dX ?? null;
     let dZ = raw.dZ ?? null;
     let dExact = raw.dExact === true;
+    let dXExact = raw.dXExact ?? (dExact && dX !== null);
+    let dZExact = raw.dZExact ?? (dExact && dZ !== null);
+    let dLowerBound = raw.dLowerBound ?? (dExact && typeof d === "number" ? d : null);
+    let dXLowerBound = raw.dXLowerBound ?? (dXExact ? dX : null);
+    let dZLowerBound = raw.dZLowerBound ?? (dZExact ? dZ : null);
 
     if (k === 0) {
       d = "—";
       dX = null;
       dZ = null;
       dExact = false;
-    } else if (d == null) {
-      // Exact search when both ker(Hz) and ker(Hx) are small enough (dim <= 14)
-      if (ortho && n - rzObj.rank <= 14 && n - rxObj.rank <= 14) {
-        const exDX = computeExactSectorDistance(rxObj, rzObj, n, 14);
-        const exDZ = computeExactSectorDistance(rzObj, rxObj, n, 14);
-        if (exDX !== null && exDZ !== null && Number.isFinite(exDX) && Number.isFinite(exDZ)) {
-          dX = exDX;
-          dZ = exDZ;
-          d = Math.min(exDX, exDZ);
+      dXExact = false;
+      dZExact = false;
+      dLowerBound = null;
+      dXLowerBound = null;
+      dZLowerBound = null;
+    } else if (d == null && ortho) {
+      const bbHalfN = raw.family === "bb" ? n / 2 : 0;
+      const secX = computeDynamicSectorDistance(Hz, rxObj, rzObj, xLogicals, n, bbHalfN);
+      // BB dual symmetry (u | v) <-> (v^R | u^R) guarantees d_X = d_Z identically
+      const secZ = bbHalfN > 0
+        ? secX
+        : computeDynamicSectorDistance(Hx, rzObj, rxObj, zLogicals, n, 0);
+
+      if (secX.ub !== null && secZ.ub !== null) {
+        dX = secX.ub;
+        dZ = secZ.ub;
+        dXExact = secX.exact;
+        dZExact = secZ.exact;
+        dXLowerBound = secX.lb;
+        dZLowerBound = secZ.lb;
+        dLowerBound = Math.min(secX.lb, secZ.lb);
+        const dUpper = Math.min(secX.ub, secZ.ub);
+        if (dLowerBound === dUpper) {
+          d = dUpper;
           dExact = true;
-        }
-      }
-      if (d == null) {
-        const matched = matchPresetDistance(raw.family, raw.meta);
-        if (matched !== null) {
-          d = matched;
-          dExact = true;
-        } else if (xLogicals.length > 0 || zLogicals.length > 0) {
-          const minW = Math.min(
-            ...xLogicals.map((v) => v.reduce((a, b) => a + b, 0)),
-            ...zLogicals.map((v) => v.reduce((a, b) => a + b, 0)),
-          );
-          if (minW === 1) {
-            d = 1;
-            dExact = true;
-          } else {
-            d = `≤${minW}`;
-            dExact = false;
-          }
         } else {
-          d = "—";
+          d = `≤${dUpper}`;
+          dExact = false;
         }
+      } else {
+        d = "—";
+        dExact = false;
       }
+    } else if (d == null) {
+      d = "—";
+      dExact = false;
     }
 
     const code = {
@@ -772,6 +1008,11 @@ export const QLDPCMath = (() => {
       dX,
       dZ,
       dExact,
+      dXExact,
+      dZExact,
+      dLowerBound,
+      dXLowerBound,
+      dZLowerBound,
       rate: n > 0 ? k / n : 0,
       xSup,
       zSup,
@@ -795,21 +1036,55 @@ export const QLDPCMath = (() => {
 
   // Hypergraph Product (HGP)
 
-  // Test whether a classical parity-check matrix is a cyclic ring repetition code (e.g. Toric seed).
-  function isCyclicRingMatrix(H) {
+  // Extract cyclic ring ordering if H's Tanner graph is a single 2n-cycle (any permutation or shift direction).
+  function findCyclicRingOrder(H) {
     const r = H.length;
     const n = H[0].length;
-    if (r !== n || n < 3) return false;
-    for (let i = 0; i < r; i++) {
-      let wt = 0;
-      for (let j = 0; j < n; j++) wt += H[i][j];
-      if (wt !== 2 || !H[i][i] || !H[i][(i + 1) % n]) return false;
+    if (r !== n || n < 3) return null;
+
+    const rowCols = Array.from({ length: n }, () => []);
+    const colRows = Array.from({ length: n }, () => []);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (H[i][j]) {
+          rowCols[i].push(j);
+          colRows[j].push(i);
+        }
+      }
     }
-    return true;
+    for (let i = 0; i < n; i++) {
+      if (rowCols[i].length !== 2 || colRows[i].length !== 2) return null;
+    }
+
+    // Prefer canonical forward orientation (col 0 -> row 0 -> col 1) when present
+    let curCol = 0;
+    let curRow = colRows[0][0];
+    if (colRows[0].includes(0) && rowCols[0].includes(1)) {
+      curRow = 0;
+    } else if (colRows[0].length === 2 && rowCols[colRows[0][1]].includes(1)) {
+      curRow = colRows[0][1];
+    }
+
+    const colPos = new Int32Array(n).fill(-1);
+    const rowPos = new Int32Array(n).fill(-1);
+
+    for (let step = 0; step < n; step++) {
+      if (colPos[curCol] !== -1 || rowPos[curRow] !== -1) return null;
+      colPos[curCol] = step;
+      rowPos[curRow] = step;
+      const nextCol = rowCols[curRow][0] === curCol ? rowCols[curRow][1] : rowCols[curRow][0];
+      if (step === n - 1) {
+        return nextCol === 0 ? { colPos, rowPos } : null;
+      }
+      const nextRow = colRows[nextCol][0] === curRow ? colRows[nextCol][1] : colRows[nextCol][0];
+      curCol = nextCol;
+      curRow = nextRow;
+    }
+    return null;
   }
 
   // Construct a Hypergraph Product (Tillich-Zemor) CSS code from two classical binary matrices H1, H2.
-  function buildHGP(H1, H2, dKnown = null) {
+  function buildHGP(H1, H2) {
     const r1 = H1.length;
     const n1 = H1[0].length;
     const r2 = H2.length;
@@ -864,79 +1139,113 @@ export const QLDPCMath = (() => {
     const k2T = r2 - rk2;
     const kTotal = k1 * k2 + k1T * k2T;
 
-    // Exact Tillich-Zemor distance theorem:
+    // Exact Tillich-Zemor distance theorem (with dynamic ISD + Meet-in-the-Middle bounds when k_i > 14):
     // d_X = min(d_2 if k1*k2 > 0, d_1^T if k1T*k2T > 0)
     // d_Z = min(d_1 if k1*k2 > 0, d_2^T if k1T*k2T > 0)
-    let d = dKnown;
+    let d = null;
     let dX = null;
     let dZ = null;
-    let dExact = dKnown !== null;
+    let dExact = false;
+    let dXExact = false;
+    let dZExact = false;
+    let dLowerBound = null;
+    let dXLowerBound = null;
+    let dZLowerBound = null;
     let d1 = null;
     let d2 = null;
     let d1T = null;
     let d2T = null;
+    let d1Exact = false;
+    let d2Exact = false;
+    let d1TExact = false;
+    let d2TExact = false;
 
     if (kTotal > 0) {
       const H1T = Array.from({ length: n1 }, (_, c) => H1.map((row) => row[c]));
       const H2T = Array.from({ length: n2 }, (_, c) => H2.map((row) => row[c]));
+      const dxTerms = [];
+      const dzTerms = [];
+
       if (k1 > 0 && k2 > 0) {
-        d1 = computeClassicalDistance(H1);
-        d2 = computeClassicalDistance(H2);
+        const c1 = computeDynamicClassicalDistance(H1);
+        const c2 = computeDynamicClassicalDistance(H2);
+        d1 = c1.ub;
+        d2 = c2.ub;
+        d1Exact = c1.exact;
+        d2Exact = c2.exact;
+        dxTerms.push(c2);
+        dzTerms.push(c1);
       }
       if (k1T > 0 && k2T > 0) {
-        d1T = computeClassicalDistance(H1T);
-        d2T = computeClassicalDistance(H2T);
+        const c1T = computeDynamicClassicalDistance(H1T);
+        const c2T = computeDynamicClassicalDistance(H2T);
+        d1T = c1T.ub;
+        d2T = c2T.ub;
+        d1TExact = c1T.exact;
+        d2TExact = c2T.exact;
+        dxTerms.push(c1T);
+        dzTerms.push(c2T);
       }
-      if (d === null) {
-        const dxTerms = [];
-        const dzTerms = [];
-        if (k1 > 0 && k2 > 0) {
-          dxTerms.push(d2);
-          dzTerms.push(d1);
-        }
-        if (k1T > 0 && k2T > 0) {
-          dxTerms.push(d1T);
-          dzTerms.push(d2T);
-        }
-        if (!dxTerms.includes(null) && !dzTerms.includes(null)) {
-          dX = Math.min(...dxTerms);
-          dZ = Math.min(...dzTerms);
-          const minD = Math.min(dX, dZ);
-          if (Number.isFinite(minD)) {
-            d = minD;
-            dExact = true;
-          }
+
+      if (
+        dxTerms.length > 0 &&
+        dzTerms.length > 0 &&
+        dxTerms.every((t) => t.ub !== null && Number.isFinite(t.ub)) &&
+        dzTerms.every((t) => t.ub !== null && Number.isFinite(t.ub))
+      ) {
+        dXLowerBound = Math.min(...dxTerms.map((t) => t.lb));
+        dX = Math.min(...dxTerms.map((t) => t.ub));
+        dXExact = dXLowerBound === dX;
+
+        dZLowerBound = Math.min(...dzTerms.map((t) => t.lb));
+        dZ = Math.min(...dzTerms.map((t) => t.ub));
+        dZExact = dZLowerBound === dZ;
+
+        dLowerBound = Math.min(dXLowerBound, dZLowerBound);
+        const dUpper = Math.min(dX, dZ);
+        if (dLowerBound === dUpper) {
+          d = dUpper;
+          dExact = true;
+        } else {
+          d = `≤${dUpper}`;
+          dExact = false;
         }
       }
     }
 
-    // Interleaved 2D product grid: aligns planar Surface/Toric seeds to nearest-neighbor distance 1.0
-    const periodicX = isCyclicRingMatrix(H1);
-    const periodicY = isCyclicRingMatrix(H2);
+    // Interleaved 2D product grid: aligns planar Surface/Toric seeds (and permuted/reversed rings) to distance 1.0
+    const ring1 = findCyclicRingOrder(H1);
+    const ring2 = findCyclicRingOrder(H2);
+    const periodicX = ring1 !== null;
+    const periodicY = ring2 !== null;
+    const colPos1 = ring1 ? ring1.colPos : Array.from({ length: n1 }, (_, i) => i);
+    const rowPos1 = ring1 ? ring1.rowPos : Array.from({ length: r1 }, (_, i) => i);
+    const colPos2 = ring2 ? ring2.colPos : Array.from({ length: n2 }, (_, i) => i);
+    const rowPos2 = ring2 ? ring2.rowPos : Array.from({ length: r2 }, (_, i) => i);
     const gridW = Math.max(2 * n1, 2 * r1);
     const gridH = Math.max(2 * n2, 2 * r2);
 
     const dataCoords = [];
     for (let b = 0; b < n1; b++) {
       for (let j = 0; j < n2; j++) {
-        dataCoords.push({ gx: 2 * b + 0.5, gy: 2 * j + 0.5, lbl: `V(${b},${j})` });
+        dataCoords.push({ gx: 2 * colPos1[b] + 0.5, gy: 2 * colPos2[j] + 0.5, lbl: `V(${b},${j})` });
       }
     }
     for (let a = 0; a < r1; a++) {
       for (let c = 0; c < r2; c++) {
-        dataCoords.push({ gx: 2 * a + 1.5, gy: 2 * c + 1.5, lbl: `C(${a},${c})` });
+        dataCoords.push({ gx: 2 * rowPos1[a] + 1.5, gy: 2 * rowPos2[c] + 1.5, lbl: `C(${a},${c})` });
       }
     }
     const xCoords = [];
     for (let a = 0; a < r1; a++) {
       for (let j = 0; j < n2; j++) {
-        xCoords.push({ gx: 2 * a + 1.5, gy: 2 * j + 0.5, lbl: `X(${a},${j})` });
+        xCoords.push({ gx: 2 * rowPos1[a] + 1.5, gy: 2 * colPos2[j] + 0.5, lbl: `X(${a},${j})` });
       }
     }
     const zCoords = [];
     for (let b = 0; b < n1; b++) {
       for (let c = 0; c < r2; c++) {
-        zCoords.push({ gx: 2 * b + 0.5, gy: 2 * c + 1.5, lbl: `Z(${b},${c})` });
+        zCoords.push({ gx: 2 * colPos1[b] + 0.5, gy: 2 * rowPos2[c] + 1.5, lbl: `Z(${b},${c})` });
       }
     }
 
@@ -950,7 +1259,31 @@ export const QLDPCMath = (() => {
       dX,
       dZ,
       dExact,
-      meta: { H1, H2, r1, n1, r2, n2, k1, k1T, k2, k2T, d1, d2, d1T, d2T },
+      dXExact,
+      dZExact,
+      dLowerBound,
+      dXLowerBound,
+      dZLowerBound,
+      meta: {
+        H1,
+        H2,
+        r1,
+        n1,
+        r2,
+        n2,
+        k1,
+        k1T,
+        k2,
+        k2T,
+        d1,
+        d2,
+        d1T,
+        d2T,
+        d1Exact,
+        d2Exact,
+        d1TExact,
+        d2TExact,
+      },
       gridW,
       gridH,
       periodicX,
@@ -1022,7 +1355,7 @@ export const QLDPCMath = (() => {
   }
 
   // Construct a Bivariate Bicycle (Bravyi et al.) CSS code over F2[x,y]/(x^l - 1, y^m - 1).
-  function buildBB(l, m, aStr, bStr, aTerms, bTerms, dKnown = null) {
+  function buildBB(l, m, aStr, bStr, aTerms, bTerms) {
     const N = l * m;
     const n = 2 * N;
     const idx = (i, j) => (((i % l) + l) % l) * m + (((j % m) + m) % m);
@@ -1121,8 +1454,8 @@ export const QLDPCMath = (() => {
       Hz,
       n,
       splitCol: N,
-      d: dKnown,
-      dExact: dKnown !== null,
+      d: null,
+      dExact: false,
       meta: { l, m, aStr, bStr, aTerms: reducedA, bTerms: reducedB, hasToricLayout: Boolean(toric) },
       gridW,
       gridH,

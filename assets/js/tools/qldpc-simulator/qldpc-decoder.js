@@ -115,7 +115,7 @@ export const QLDPCDecoder = (() => {
   }
 
   // Run greedy iterative Bit-Flip decoding to completion and return recovery details.
-  function decodeBitFlip(supports, errVec, stabRref, maxIters = 40) {
+  function decodeBitFlip(supports, errVec, stabRref, maxIters = Math.max(40, errVec.length)) {
     const n = errVec.length;
     const corr = new Uint8Array(n);
     const remSyn = computeSyndrome(supports, errVec);
@@ -173,6 +173,7 @@ export const QLDPCDecoder = (() => {
     const MAX_LLR = 50;
     const clamp = (x) => (x > MAX_LLR ? MAX_LLR : x < -MAX_LLR ? -MAX_LLR : x);
     const pSafe = Math.min(1 - 1e-6, Math.max(1e-6, Number.isFinite(p) ? p : 0.05));
+    const alphaSafe = Number.isFinite(alpha) && alpha > 0 ? alpha : 0.75;
     const llr0 = clamp(Math.log((1 - pSafe) / pSafe));
 
     let hasSyn = false;
@@ -246,7 +247,7 @@ export const QLDPCDecoder = (() => {
           const val = inMsg[pos];
           const sign = val < 0 ? -totalSign : totalSign;
           const mag = pos === minIdx ? min2 : min1;
-          outMsg[pos] = clamp(alpha * sign * (Number.isFinite(mag) ? mag : 0));
+          outMsg[pos] = clamp(alphaSafe * sign * (Number.isFinite(mag) ? mag : 0));
         }
       }
 

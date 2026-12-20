@@ -127,35 +127,94 @@ export const QLDPCBlockModal = (() => {
       .replace(/\s+/g, " ");
   }
 
+  // Check whether a Bivariate Bicycle code satisfies Bravyi et al. (2024)'s (3,3) weight-6 depth-7 CNOT schedule.
+  function hasBalancedBBDepth7Schedule(data) {
+    return (
+      data?.family === "bb" &&
+      data.meta?.hasToricLayout === true &&
+      data.meta?.aTerms?.length === 3 &&
+      data.meta?.bTerms?.length === 3 &&
+      data.wcX === 6 &&
+      data.wcZ === 6
+    );
+  }
+
+  // Format a single sector distance (exact value or certified lower/upper bound) in KaTeX.
+  function formatSectorBoundTex(sym, val, exact, lb) {
+    if (exact) return `${sym} = ${val}`;
+    if (lb !== null && lb > 1) return `${lb} \\le ${sym} \\le ${val}`;
+    return `${sym} \\le ${val}`;
+  }
+
   // Format the exact or bounded code distance expression in KaTeX for Encoder parameters.
   function formatDistanceTex(data) {
-    const { family, k, d, dX, dZ, dExact, meta } = data;
+    const {
+      family,
+      k,
+      d,
+      dX,
+      dZ,
+      dExact,
+      dXExact = dExact && dX !== null,
+      dZExact = dExact && dZ !== null,
+      dLowerBound = null,
+      dXLowerBound = null,
+      dZLowerBound = null,
+      meta,
+    } = data;
+
     if (k === 0) {
       return "K = 0 \\;\\text{(no logical qubits encoded)}";
     }
     if (dExact && dX !== null && dZ !== null) {
-      if (family === "hgp") {
+      if (
+        family === "hgp" &&
+        dXExact &&
+        dZExact &&
+        (meta.k1 === 0 || meta.k2 === 0 || (meta.d1Exact !== false && meta.d2Exact !== false)) &&
+        (meta.k1T === 0 || meta.k2T === 0 || (meta.d1TExact !== false && meta.d2TExact !== false))
+      ) {
         const dxParts = [];
         const dzParts = [];
-        if (meta.k1 > 0 && meta.k2 > 0) {
+        if (meta.k1 > 0 && meta.k2 > 0 && meta.d2 !== null && meta.d1 !== null) {
           dxParts.push(`d_2 = ${meta.d2}`);
           dzParts.push(`d_1 = ${meta.d1}`);
         }
-        if (meta.k1T > 0 && meta.k2T > 0) {
+        if (meta.k1T > 0 && meta.k2T > 0 && meta.d1T !== null && meta.d2T !== null) {
           dxParts.push(`d_1^T = ${meta.d1T}`);
           dzParts.push(`d_2^T = ${meta.d2T}`);
         }
-        const dxExpr = dxParts.length > 1 ? `\\min(${dxParts.join(",\\, ")}) = ${dX}` : dxParts[0];
-        const dzExpr = dzParts.length > 1 ? `\\min(${dzParts.join(",\\, ")}) = ${dZ}` : dzParts[0];
-        return `d_X = ${dxExpr}, \\quad d_Z = ${dzExpr} \\;\\implies\\; d = ${d}`;
+        if (dxParts.length > 0 && dzParts.length > 0) {
+          const dxExpr = dxParts.length > 1 ? `\\min(${dxParts.join(",\\, ")}) = ${dX}` : dxParts[0];
+          const dzExpr = dzParts.length > 1 ? `\\min(${dzParts.join(",\\, ")}) = ${dZ}` : dzParts[0];
+          return `d_X = ${dxExpr}, \\quad d_Z = ${dzExpr} \\;\\implies\\; d = ${d}`;
+        }
       }
-      return `d_X = ${dX}, \\quad d_Z = ${dZ} \\;\\implies\\; d = ${d}`;
+      const xTex = formatSectorBoundTex("d_X", dX, dXExact, dXLowerBound);
+      const zTex = formatSectorBoundTex("d_Z", dZ, dZExact, dZLowerBound);
+      return `${xTex}, \\quad ${zTex} \\;\\implies\\; d = ${d}`;
     }
     if (dExact) {
       return `d = ${d}`;
     }
     if (typeof d === "string" && d.startsWith("≤")) {
-      return `d \\le ${d.slice(1)} \\;\\text{(upper bound from basis)}`;
+      const ubStr = d.slice(1);
+      if (family === "bb" && dX !== null) {
+        if (dLowerBound !== null && dLowerBound > 1) {
+          return `${dLowerBound} \\le d_X = d_Z \\le ${dX} \\;\\text{(exact lower bound,\\; ISD upper bound)}`;
+        }
+        return `d_X = d_Z \\le ${dX} \\;\\text{(ISD upper bound)}`;
+      }
+      if (dX !== null && dZ !== null) {
+        const xTex = formatSectorBoundTex("d_X", dX, dXExact, dXLowerBound);
+        const zTex = formatSectorBoundTex("d_Z", dZ, dZExact, dZLowerBound);
+        const dTex = dLowerBound !== null && dLowerBound > 1 ? `${dLowerBound} \\le d \\le ${ubStr}` : `d \\le ${ubStr}`;
+        return `${xTex}, \\quad ${zTex} \\;\\implies\\; ${dTex} \\;\\text{(ISD upper bound)}`;
+      }
+      if (dLowerBound !== null && dLowerBound > 1) {
+        return `${dLowerBound} \\le d \\le ${ubStr} \\;\\text{(exact lower bound,\\; ISD upper bound)}`;
+      }
+      return `d \\le ${ubStr} \\;\\text{(ISD upper bound)}`;
     }
     return "";
   }
@@ -888,10 +947,9 @@ export const QLDPCBlockModal = (() => {
       descHtml = `This check applies <strong>${legs.length} controlled-${selectedCheckType} gates</strong> across its support qubits (${GateMath.toHTML(`N = ${data.n}`)}).`;
     } else if (data.family === "bb") {
       if (data.meta?.hasToricLayout) {
-        const depthNote =
-          data.wcX === 6 && data.wcZ === 6
-            ? " In weight-6 Bivariate Bicycle codes (Bravyi et al., 2024), all checks schedule in parallel with constant CNOT depth 7 (circuit depth 8 including ancilla prep and measurement)."
-            : ` In Bivariate Bicycle codes, checks share a translation-invariant schedule with constant circuit depth independent of ${GateMath.toHTML("N")}.`;
+        const depthNote = hasBalancedBBDepth7Schedule(data)
+          ? " In (3,3) weight-6 Bivariate Bicycle codes (Bravyi et al., 2024), all checks schedule in parallel with constant CNOT depth 7 (circuit depth 8 including ancilla prep and measurement)."
+          : ` In Bivariate Bicycle codes, checks share a translation-invariant schedule with constant circuit depth independent of ${GateMath.toHTML("N")}.`;
         descHtml = `Each check uses <strong>${legs.length} two-qubit gates</strong> (${localCount} local solid torus couplers, <span class="qldpc-ember-txt">${nlCount} long-range dashed couplers</span>) on the Lemma 4 toric layout regardless of ${GateMath.toHTML(`N = ${data.n}`)}.${depthNote}`;
       } else {
         descHtml = `Each check uses <strong>${legs.length} two-qubit gates</strong> (${localCount} local solid couplers, <span class="qldpc-ember-txt">${nlCount} long-range dashed couplers</span>) on the periodic ${GateMath.toHTML(`${data.meta.l} \\times ${data.meta.m}`)} grid (no Lemma 4 toric embedding exists for these polynomials).`;
@@ -1370,5 +1428,5 @@ export const QLDPCBlockModal = (() => {
     };
   }
 
-  return { open, close, formatPolynomialTex };
+  return { open, close, formatPolynomialTex, formatDistanceTex, hasBalancedBBDepth7Schedule };
 })();
