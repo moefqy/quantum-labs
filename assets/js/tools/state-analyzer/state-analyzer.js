@@ -278,18 +278,7 @@ class StateAnalyzer extends UIComponent {
         onSelectChange: (gate) => {
           this.setState({ selectedGate: gate });
         },
-        getGateInfo: (gate) => {
-          const g = SA_PALETTE_GATES.find((p) => p.gate === gate);
-          if (!g) {
-            return null;
-          }
-          return {
-            type: g.multi ? "multi" : "single",
-            targets: 2,
-            name: g.name,
-            param: false,
-          };
-        },
+        getGateInfo: (gate) => (SA_GATES.includes(gate) ? QuantumGates.get(gate) : null),
         onMove: (oldStep, oldQubit, newStep, newQubit) => {
           const { steps, numQubits } = this.state;
           const gateData = steps[oldStep]?.[oldQubit];

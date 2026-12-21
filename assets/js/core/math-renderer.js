@@ -41,10 +41,10 @@ export const GateMath = (() => {
           output: "html",
         });
       } catch (e) {
-        return `<span>${latex}</span>`;
+        return `<span>${escapeHtml(latex)}</span>`;
       }
     }
-    return `<span>${latex}</span>`;
+    return `<span>${escapeHtml(latex)}</span>`;
   }
 
   // Format complex number (real, imaginary)
@@ -128,6 +128,16 @@ export const GateMath = (() => {
     return `${s} \\end{bmatrix}`;
   }
 
+  // Escape plain text before inserting into HTML badge markup
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   // Formats gate parameter angles into readable LaTeX strings (e.g. pi/2 -> \pi/2)
   function formatParam(param) {
     if (typeof param === "number") {
@@ -148,12 +158,36 @@ export const GateMath = (() => {
     return s;
   }
 
+  // Formats a gate's parameter pill HTML (custom name for U / U_mat / f(x), or KaTeX angle)
+  function formatParamBadge(gate, param) {
+    if (gate === "U" || gate === "U_mat" || gate === "f(x)") {
+      let label = gate;
+      try {
+        if (typeof param === "string") {
+          const raw = param.trim();
+          if (raw.startsWith("{")) {
+            label = JSON.parse(raw).name || gate;
+          } else if ((gate === "U" || gate === "U_mat") && raw.includes("|")) {
+            label = raw.split("|")[0].trim() || gate;
+          }
+        } else if (param && typeof param === "object" && param.name) {
+          label = param.name;
+        }
+      } catch {
+        label = gate;
+      }
+      return escapeHtml(label);
+    }
+    return toHTML(formatParam(param));
+  }
+
   return {
     renderLatex,
     toHTML,
     formatComplex,
     formatCoef,
     formatParam,
+    formatParamBadge,
     matrixToLatex,
     vectorToLatex,
   };

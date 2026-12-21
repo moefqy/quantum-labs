@@ -29,8 +29,6 @@ const ET_PALETTE_GATES = ET_GATES.map((key) => {
     name: g.name,
     desc: g.palette.desc || "",
     multi: g.type === "multi",
-    targets: g.targets || 1,
-    param: !!g.param,
   };
 });
 
@@ -497,18 +495,7 @@ class EntanglementTracker extends UIComponent {
         onSelectChange: (gate) => {
           this.setState({ selectedGate: gate });
         },
-        getGateInfo: (gate) => {
-          const g = ET_PALETTE_GATES.find((p) => p.gate === gate);
-          if (!g) {
-            return null;
-          }
-          return {
-            type: g.multi ? "multi" : "single",
-            targets: g.targets,
-            name: g.name,
-            param: g.param,
-          };
-        },
+        getGateInfo: (gate) => (ET_GATES.includes(gate) ? QuantumGates.get(gate) : null),
         onMove: (oldStep, oldQubit, newStep, newQubit) => {
           const { steps } = this.state;
           const gateData = steps[oldStep][oldQubit];

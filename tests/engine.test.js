@@ -4,6 +4,7 @@
 
 import { QuantumGates } from "../assets/js/core/quantum-gates.js";
 import { QuantumMath } from "../assets/js/core/quantum-math.js";
+import { GateMath } from "../assets/js/core/math-renderer.js";
 import { GateSymbolRenderer } from "../assets/js/core/gate-symbol-renderer.js";
 import { CircuitModel } from "../assets/js/tools/circuit-builder/circuit-model.js";
 import { CircuitSerializer } from "../assets/js/tools/circuit-builder/circuit-serializer.js";
@@ -440,6 +441,14 @@ export function runEngineTests() {
     expect(GateSymbolRenderer.toggleStepControlState(czStep, 0, QuantumGates.get)).toBe(1);
     expect(GateSymbolRenderer.toggleStepControlState(czStep, 1, QuantumGates.get)).toBe(1);
     expect(czStep[0].controlStates).toBe(undefined);
+  });
+
+  test("GateMath.formatParamBadge formats JSON, pipe-delimited U/U_mat, f(x), and angles safely", () => {
+    expect(GateMath.formatParamBadge("U_mat", "H_pipe|1|1|1|-1|polar")).toBe("H_pipe");
+    expect(GateMath.formatParamBadge("U", "Rot|π/2|0|π")).toBe("Rot");
+    expect(GateMath.formatParamBadge("f(x)", JSON.stringify({ name: "Oracle<1>" }))).toBe("Oracle&lt;1&gt;");
+    expect(GateMath.formatParamBadge("U_mat", "malformed{json")).toBe("U_mat");
+    expect(GateMath.formatParamBadge("Rx", "π/4")).toBe("<span>\\pi/4</span>");
   });
 
   return suite.report();

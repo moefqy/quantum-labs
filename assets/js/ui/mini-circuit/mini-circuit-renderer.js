@@ -9,44 +9,6 @@ import { Icons } from "../ui-icons.js";
 export const MiniCircuitRenderer = (() => {
   "use strict";
 
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
-  function formatParamBadge(cell) {
-    if (cell.gate === "U_mat") {
-      try {
-        const p = typeof cell.param === "string" ? JSON.parse(cell.param) : cell.param;
-        return escapeHtml(p.name || "U_mat");
-      } catch {
-        return "U_mat";
-      }
-    }
-    if (cell.gate === "U") {
-      try {
-        if (typeof cell.param === "string") {
-          if (cell.param.startsWith("{")) {
-            return escapeHtml(JSON.parse(cell.param).name || "U");
-          }
-          if (cell.param.includes("|")) {
-            return escapeHtml(cell.param.split("|")[0] || "U");
-          }
-        } else if (cell.param?.name) {
-          return escapeHtml(cell.param.name);
-        }
-      } catch {
-        return "U";
-      }
-      return "U";
-    }
-    return GateMath.toHTML(GateMath.formatParam(cell.param));
-  }
-
   // Renders a compact, mini interactive circuit grid
   function render(container, state, editor) {
     const { numQubits, steps, pendingMulti, showAddStep = true } = state;
@@ -140,7 +102,7 @@ export const MiniCircuitRenderer = (() => {
 
           if (isTarget && gateDef?.param) {
             if (cell.param != null && cell.param !== "") {
-              html += `<span class="param-badge">${formatParamBadge(cell)}</span>`;
+              html += `<span class="param-badge">${GateMath.formatParamBadge(cell.gate, cell.param)}</span>`;
             }
             html += `<div class="edit-param-btn" title="Edit Parameters">${Icons.edit}</div>`;
           }
@@ -151,7 +113,7 @@ export const MiniCircuitRenderer = (() => {
           html += `<span class="et-cell-label">${GateMath.toHTML(label)}</span>`;
           
           if (cell.param != null && cell.param !== "") {
-            html += `<span class="param-badge">${formatParamBadge(cell)}</span>`;
+            html += `<span class="param-badge">${GateMath.formatParamBadge(cell.gate, cell.param)}</span>`;
           }
           if (gateDef?.param) {
             html += `<div class="edit-param-btn" title="Edit Parameters">${Icons.edit}</div>`;

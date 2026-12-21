@@ -177,43 +177,11 @@ export const CircuitRenderer = (() => {
     // Check if it is a multi-qubit gate control node
     const isControlNode = info?.type === "multi" && cell.role === "control";
 
-    // Param badge — U and f(x) show custom name; others show formatted angle
+    // Param badge — U, U_mat, and f(x) show custom name; others show formatted angle
     if (cell.param != null && cell.param !== "" && !isControlNode) {
       const badge = document.createElement("span");
       badge.className = "param-badge";
-      if (cell.gate === "U") {
-        let label = "U";
-        try {
-          if (typeof cell.param === "string") {
-            if (cell.param.startsWith("{")) {
-              label = JSON.parse(cell.param).name || "U";
-            } else if (cell.param.includes("|")) {
-              label = cell.param.split("|")[0] || "U";
-            }
-          } else if (cell.param?.name) {
-            label = cell.param.name;
-          }
-        } catch {
-          label = "U";
-        }
-        badge.textContent = label;
-      } else if (cell.gate === "U_mat") {
-        try {
-          const p = typeof cell.param === "string" ? JSON.parse(cell.param) : cell.param;
-          badge.textContent = p.name || "U_mat";
-        } catch {
-          badge.textContent = "U_mat";
-        }
-      } else if (cell.gate === "f(x)") {
-        try {
-          const p = typeof cell.param === "string" ? JSON.parse(cell.param) : cell.param;
-          badge.textContent = p.name || "f(x)";
-        } catch {
-          badge.textContent = "f(x)";
-        }
-      } else {
-        badge.innerHTML = GateMath.toHTML(GateMath.formatParam(cell.param));
-      }
+      badge.innerHTML = GateMath.formatParamBadge(cell.gate, cell.param);
       el.appendChild(badge);
     }
 
@@ -297,12 +265,7 @@ export const CircuitRenderer = (() => {
             if (cell.param) {
               const badge = document.createElement("span");
               badge.className = "param-badge";
-              try {
-                const p = JSON.parse(cell.param);
-                badge.textContent = p.name || info.name;
-              } catch {
-                badge.textContent = info.name;
-              }
+              badge.innerHTML = GateMath.formatParamBadge(cell.gate, cell.param);
               overlay.appendChild(badge);
             }
             
