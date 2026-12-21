@@ -11,6 +11,9 @@ import { CircuitSerializer } from "./circuit-serializer.js";
 export const CircuitModel = (() => {
   "use strict";
 
+  const MAX_QUBITS = 10;
+  const MAX_CBITS = 10;
+
   let numQubits = 2;
   let numCbits = 0;
   let numSteps = 8;
@@ -310,7 +313,7 @@ export const CircuitModel = (() => {
 
   // Add/Remove Qubits
   function addQubit() {
-    if (numQubits >= 8) {
+    if (numQubits >= MAX_QUBITS) {
       return false;
     }
     saveState();
@@ -362,7 +365,7 @@ export const CircuitModel = (() => {
 
   // Add/Remove Cbits
   function addCbit() {
-    if (numCbits >= 8) {
+    if (numCbits >= MAX_CBITS) {
       return false;
     }
     saveState();
@@ -595,5 +598,7 @@ export const CircuitModel = (() => {
     getNumSteps,
     getGrid,
     getCell,
+    MAX_QUBITS,
+    MAX_CBITS,
   };
 })();

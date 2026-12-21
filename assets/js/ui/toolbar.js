@@ -75,7 +75,7 @@ export function bindToolbar(runSimulation) {
       CircuitRenderer.render();
       updateQubitDisplay();
     } else {
-      UI.showToast("Maximum 8 qubits", "error");
+      UI.showToast(`Maximum ${CircuitModel.MAX_QUBITS} qubits`, "error");
     }
   });
 
@@ -95,7 +95,7 @@ export function bindToolbar(runSimulation) {
       CircuitRenderer.render();
       updateQubitDisplay();
     } else {
-      UI.showToast("Maximum 8 classical bits", "error");
+      UI.showToast(`Maximum ${CircuitModel.MAX_CBITS} classical bits`, "error");
     }
   });
 

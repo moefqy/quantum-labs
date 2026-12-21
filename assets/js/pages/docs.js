@@ -248,6 +248,7 @@ export const DocumentationPage = (() => {
                 <li>Drag the gate from the palette onto the <strong>control</strong> qubit</li>
                 <li>Click on the <strong>target</strong> qubit in the same column</li>
                 <li>For Toffoli: click a second control qubit before the target</li>
+                <li>To toggle a <strong>0-control</strong> (open dot <code>○</code>, active on ${GateMath.toHTML("|0\\rangle")}): hover the control dot and click the invert badge, or right-click and select <strong>Invert Control</strong></li>
               </ol>
             </div>
 
@@ -302,20 +303,21 @@ export const DocumentationPage = (() => {
 
               <h3>Limitations</h3>
               <ul>
-                <li>Practical limit: <strong>8 qubits</strong> (256 complex amplitudes)</li>
+                <li>Practical limit: <strong>10 qubits</strong> (1,024 complex amplitudes)</li>
                 <li>Uses JavaScript 64-bit floating-point precision (IEEE 754)</li>
                 <li>Deep circuits may accumulate numerical errors</li>
                 <li>This is a pedagogical tool, not a production simulator</li>
               </ul>
 
               <div class="docs-tip">
-                <strong>Note:</strong> While the Web Worker math engine can easily simulate more qubits, rendering more than 256 state vector amplitudes (2<sup>8</sup>) simultaneously as HTML table rows causes browser DOM rendering performance to degrade.
+                <strong>Note:</strong> Circuit Builder caps registers at 10 qubits (2<sup>10</sup> = 1,024 amplitudes) to keep multi-shot trajectories and state-vector inspection responsive in the browser. Large outputs display 64 rows initially with footer controls to hide zero states or expand all rows.
               </div>
 
               <h3>Results Tabs &amp; Modes</h3>
               <ul>
-                <li><strong>Probabilities</strong> (Statevector mode) — Exact bar chart of measurement probabilities for each basis state</li>
-                <li><strong>State Vector</strong> (Statevector mode) — Complex basis state amplitudes (real + imaginary), with per-qubit filtering</li>
+                <li><strong>Probabilities</strong> (Statevector mode) — Exact bar chart of measurement probabilities for each basis state, with a <code>% | P</code> toggle (0–100% vs. 0–1 decimal) and per-qubit filtering</li>
+                <li><strong>State Vector</strong> (Statevector mode) — Complex basis state amplitudes with an <code>i | °</code> toggle (rectangular <code>a + bi</code> vs. polar degrees <code>r ∠ θ°</code>), per-qubit filtering, and zero-state hiding</li>
+                <li><strong>Bloch</strong> (Statevector mode) — Reduced single-qubit Bloch spheres with an <code>r | °</code> toggle (Cartesian vector vs. spherical angles <code>θ°, φ°</code>)</li>
                 <li><strong>Counts</strong> (Shots mode) — Sampled measurement histogram over the configured number of shots (requires measurement gates)</li>
               </ul>
             </div>

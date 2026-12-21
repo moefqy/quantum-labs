@@ -815,11 +815,12 @@
 
 /* Sv Index */
 .sv-index {
-  min-width: 24px;
+  min-width: 30px;
   margin-right: var(--sp-1);
   font-size: 0.9em;
   color: var(--smoke);
   text-align: right;
+  flex-shrink: 0;
 }
 
 /* Sv Basis */

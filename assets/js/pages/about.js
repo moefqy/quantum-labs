@@ -53,7 +53,7 @@ export const AboutPage = (() => {
           <h3>Scope & Limitations</h3>
           <ul>
             <li>Educational tool — not a production quantum backend</li>
-            <li>Supports up to 8 qubits (optimized for UI performance)</li>
+            <li>Supports up to 10 qubits (optimized for UI performance)</li>
             <li>Uses 64-bit floating-point precision (JavaScript native)</li>
             <li>Simulated locally — no real quantum hardware connection</li>
           </ul>

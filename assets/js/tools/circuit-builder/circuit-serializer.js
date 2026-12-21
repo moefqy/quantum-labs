@@ -5,6 +5,9 @@
 export const CircuitSerializer = (() => {
   "use strict";
 
+  const MAX_QUBITS = 10;
+  const MAX_CBITS = 10;
+
   // Encode wire indices with a "~" prefix on 0-controlled (open dot) positions
   function encodeTargetTokens(qubits, controlStates) {
     return qubits
@@ -111,8 +114,8 @@ export const CircuitSerializer = (() => {
     // Validate header fields and bounds
     if (
       isNaN(qubits) || isNaN(cbits) || isNaN(steps) ||
-      qubits < 1 || qubits > 8 ||
-      cbits < 0 || cbits > 8 ||
+      qubits < 1 || qubits > MAX_QUBITS ||
+      cbits < 0 || cbits > MAX_CBITS ||
       steps < 1 || steps > 64
     ) {
       return null;
