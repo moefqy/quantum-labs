@@ -11,14 +11,105 @@ import { CircuitModel } from "./circuit-model.js";
 export const ResultsPanel = (() => {
   "use strict";
 
+  const MAX_VISIBLE_ROWS = 64;
+
   let lastResult = null;
   let activeFilter = "all";
   let activeProbFormat = "percent";
   let activeAmplitudeFormat = "rect";
   let activeBlochFormat = "cartesian";
+  let hideZeros = false;
+  let showAllRows = false;
   let busBound = false;
   let viewRotX = -0.4;
   let viewRotY = -2.15;
+
+  // Filters basis rows for independent zero-hiding and max-row truncation, returning footer state.
+  function filterStateRows(items, options = {}) {
+    const {
+      hideZeros: shouldHideZeros = false,
+      showAllRows: shouldShowAll = false,
+      maxRows = MAX_VISIBLE_ROWS,
+    } = options;
+
+    const totalCount = items.length;
+    const nonZeroItems = items.filter((item) => item.isNonZero);
+    const hasZeros = nonZeroItems.length > 0 && nonZeroItems.length < totalCount;
+    const activeHideZeros = Boolean(shouldHideZeros && hasZeros);
+    const filtered = activeHideZeros ? nonZeroItems : items;
+    const needsCap = filtered.length > maxRows;
+    const visible = needsCap && !shouldShowAll ? filtered.slice(0, maxRows) : filtered;
+    const showFooter = hasZeros || needsCap;
+
+    const unit = activeHideZeros ? "non-zero" : "states";
+    const statusText =
+      needsCap && !shouldShowAll
+        ? `Showing ${visible.length} of ${filtered.length} ${unit}`
+        : `Showing all ${filtered.length} ${unit}`;
+
+    return {
+      visible,
+      totalCount,
+      filteredCount: filtered.length,
+      hasZeros,
+      activeHideZeros,
+      needsCap,
+      showFooter,
+      statusText,
+    };
+  }
+
+  // Appends the sticky dual-action footer ("Hide/Show zeros" and "Show all/fewer") when needed.
+  function appendExpandFooter(container, meta, rerender) {
+    if (!meta.showFooter) {
+      return;
+    }
+
+    const footer = document.createElement("div");
+    footer.className = "sv-expand-row";
+
+    const label = document.createElement("span");
+    label.textContent = meta.statusText;
+    footer.appendChild(label);
+
+    const actions = document.createElement("div");
+    actions.className = "sv-expand-actions";
+
+    if (meta.hasZeros) {
+      const zeroBtn = document.createElement("button");
+      zeroBtn.type = "button";
+      zeroBtn.className = "sv-ghost-link";
+      zeroBtn.textContent = meta.activeHideZeros ? "Show zeros" : "Hide zeros";
+      zeroBtn.addEventListener("click", () => {
+        hideZeros = !hideZeros;
+        rerender();
+      });
+      actions.appendChild(zeroBtn);
+    }
+
+    if (meta.hasZeros && meta.needsCap) {
+      const sep = document.createElement("span");
+      sep.className = "sv-expand-sep";
+      sep.setAttribute("aria-hidden", "true");
+      sep.textContent = "·";
+      actions.appendChild(sep);
+    }
+
+    if (meta.needsCap) {
+      const capBtn = document.createElement("button");
+      capBtn.type = "button";
+      capBtn.className = "sv-ghost-link";
+      capBtn.textContent = showAllRows ? "Show fewer" : "Show all";
+      capBtn.addEventListener("click", () => {
+        showAllRows = !showAllRows;
+        rerender();
+      });
+      actions.appendChild(capBtn);
+    }
+
+    footer.appendChild(actions);
+    container.appendChild(footer);
+  }
 
   // Formats a probability value in percentage ("percent") or 0–1 decimal ("decimal") form.
   function formatProbability(prob, format = "percent") {
@@ -390,9 +481,12 @@ export const ResultsPanel = (() => {
 
     if (activeFilter === "all") {
       for (let i = 0; i < state.size; i++) {
+        const real = state.real[i];
+        const imag = state.imag[i];
         displayStates.push({
-          real: state.real[i],
-          imag: state.imag[i],
+          real,
+          imag,
+          isNonZero: real * real + imag * imag > 1e-6,
           basis: i.toString(2).padStart(n, "0"),
           index: i,
         });
@@ -413,17 +507,30 @@ export const ResultsPanel = (() => {
         return;
       }
 
-      displayStates.push({ real: a_real, imag: a_imag, basis: "0", index: 0 });
-      displayStates.push({ real: b_real, imag: b_imag, basis: "1", index: 1 });
+      displayStates.push({
+        real: a_real,
+        imag: a_imag,
+        isNonZero: a_real * a_real + a_imag * a_imag > 1e-6,
+        basis: "0",
+        index: 0,
+      });
+      displayStates.push({
+        real: b_real,
+        imag: b_imag,
+        isNonZero: b_real * b_real + b_imag * b_imag > 1e-6,
+        basis: "1",
+        index: 1,
+      });
     }
 
-    for (let s of displayStates) {
-      const { real, imag, basis, index } = s;
-      const isNonZero = real * real + imag * imag > 1e-6;
+    const rowMeta = filterStateRows(displayStates, { hideZeros, showAllRows });
+
+    for (let rowPos = 0; rowPos < rowMeta.visible.length; rowPos++) {
+      const { real, imag, isNonZero, basis, index } = rowMeta.visible[rowPos];
 
       const row = document.createElement("div");
       row.className = isNonZero ? "sv-row sv-nonzero" : "sv-row";
-      row.style.animationDelay = `${index * 30}ms`;
+      row.style.animationDelay = `${Math.min(rowPos, 20) * 20}ms`;
 
       const indexEl = document.createElement("span");
       indexEl.className = "sv-index";
@@ -448,6 +555,8 @@ export const ResultsPanel = (() => {
 
       container.appendChild(row);
     }
+
+    appendExpandFooter(container, rowMeta, () => renderStateVector(result));
   }
 
   // Renders a bar chart of the probability distribution for measuring each state.
@@ -468,8 +577,10 @@ export const ResultsPanel = (() => {
 
     if (activeFilter === "all") {
       for (let i = 0; i < state.size; i++) {
+        const prob = probabilities[i];
         displayProbs.push({
-          prob: probabilities[i],
+          prob,
+          isNonZero: prob > 1e-6,
           basis: i.toString(2).padStart(n, "0"),
           index: i,
         });
@@ -486,17 +597,19 @@ export const ResultsPanel = (() => {
           prob1 += probabilities[i];
         }
       }
-      displayProbs.push({ prob: prob0, basis: "0", index: 0 });
-      displayProbs.push({ prob: prob1, basis: "1", index: 1 });
+      displayProbs.push({ prob: prob0, isNonZero: prob0 > 1e-6, basis: "0", index: 0 });
+      displayProbs.push({ prob: prob1, isNonZero: prob1 > 1e-6, basis: "1", index: 1 });
     }
 
-    for (let p of displayProbs) {
-      const { prob, basis, index } = p;
-      const isNonZero = prob > 1e-6;
+    const rowMeta = filterStateRows(displayProbs, { hideZeros, showAllRows });
+
+    for (let rowPos = 0; rowPos < rowMeta.visible.length; rowPos++) {
+      const { prob, isNonZero, basis, index } = rowMeta.visible[rowPos];
+      const animDelay = Math.min(rowPos, 20) * 20;
 
       const row = document.createElement("div");
       row.className = isNonZero ? "sv-row sv-nonzero" : "sv-row";
-      row.style.animationDelay = `${index * 30}ms`;
+      row.style.animationDelay = `${animDelay}ms`;
 
       const indexEl = document.createElement("span");
       indexEl.className = "sv-index";
@@ -525,13 +638,15 @@ export const ResultsPanel = (() => {
         () => {
           bar.style.width = `${prob * 100}%`;
         },
-        index * 30 + 10,
+        animDelay + 10,
       );
       barContainer.appendChild(bar);
       row.appendChild(barContainer);
 
       container.appendChild(row);
     }
+
+    appendExpandFooter(container, rowMeta, () => renderProbabilities(result));
   }
 
   // Renders the aggregated measurement counts from classical bits after a multi-shot run.
@@ -782,6 +897,7 @@ export const ResultsPanel = (() => {
   function clear() {
     lastResult = null;
     activeFilter = "all";
+    showAllRows = false;
     viewRotX = -0.4;
     viewRotY = -2.15;
 
@@ -833,6 +949,7 @@ export const ResultsPanel = (() => {
     clear,
     setRunning,
     switchTab,
+    filterStateRows,
     formatProbability,
     formatAmplitude,
     formatBlochAngles,
