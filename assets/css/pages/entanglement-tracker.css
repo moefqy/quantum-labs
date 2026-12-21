@@ -20,33 +20,12 @@
 }
 
 /* Mini-Circuit Parameter Clearance */
-.et-controls .et-circuit {
-  padding: 2px 10px 8px 0;
-}
 .et-controls .et-cell-filled:has(.param-badge) .et-cell-label {
   transform: translateY(-4px);
 }
 .et-controls .et-cell-filled .param-badge {
   min-width: 24px;
   padding: 1px 3px;
-}
-.et-controls .et-cell-filled:hover,
-.et-controls .et-cell-filled.selected {
-  z-index: 6;
-}
-.et-controls .et-cell-filled .edit-param-btn {
-  top: -6px;
-  right: -6px;
-  width: 16px;
-  height: 16px;
-}
-.et-controls .et-cell-filled .edit-param-btn svg {
-  width: 9px;
-  height: 9px;
-}
-.et-controls .et-cell-filled.selected .edit-param-btn {
-  opacity: 1;
-  transform: scale(1);
 }
 
 /* Et Palette Hint */

@@ -33,7 +33,7 @@ export const QuantumEngine = (() => {
 
   // Apply a gate operation from circuit model
   function applyGateOp(state, op, cbits, numQubits) {
-    const { gate, qubits, param } = op;
+    const { gate, qubits, param, controlStates } = op;
     const gateInfo = QuantumGates.get(gate);
 
     if (!gateInfo) {
@@ -41,28 +41,40 @@ export const QuantumEngine = (() => {
       return null;
     }
 
-    // Single-qubit gates: apply generic matrix multiplication
+    // Wrap 0-controlled (open dot) qubits in Pauli-X conjugation
+    const zeroControls = Array.isArray(controlStates)
+      ? qubits.filter((q, i) => controlStates[i] === 0 && q < numQubits)
+      : [];
+    const xMatrix = zeroControls.length > 0 ? QuantumGates.get("X").matrix : null;
+    for (const q of zeroControls) {
+      QuantumMath.apply2x2Matrix(state, xMatrix, q);
+    }
+
+    let result = null;
     if (gateInfo.type === "single") {
+      // Single-qubit gates: apply generic matrix multiplication
       const matrixObj = QuantumGates.getMatrix(gate, param);
       if (matrixObj) {
         QuantumMath.apply2x2Matrix(state, matrixObj.matrix, qubits[0]);
       }
-      return null;
+    } else if (gateInfo.execute) {
+      // All multi-qubit gates (including M, c-X, c-Z) dispatch dynamically through gateDef.execute()
+      result =
+        gateInfo.execute(state, qubits, param, {
+          QuantumMath,
+          QuantumGates,
+          numQubits,
+          cbits,
+        }) ?? null;
+    } else {
+      console.warn("No execute handler for gate:", gate);
     }
 
-    // All multi-qubit gates (including M, c-X, c-Z) dispatch dynamically through gateDef.execute()
-    if (gateInfo.execute) {
-      const result = gateInfo.execute(state, qubits, param, {
-        QuantumMath,
-        QuantumGates,
-        numQubits,
-        cbits,
-      });
-      return result ?? null;
+    for (const q of zeroControls) {
+      QuantumMath.apply2x2Matrix(state, xMatrix, q);
     }
 
-    console.warn("No execute handler for gate:", gate);
-    return null;
+    return result;
   }
 
   // Simulate quantum circuit (mode = exact)

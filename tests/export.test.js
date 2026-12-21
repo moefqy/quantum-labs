@@ -32,7 +32,9 @@ function makeCircuit(numQubits, numCbits, steps, mode = "exact", shots = 1024) {
       if (!cell || processed.has(`${s}:${q}`)) continue;
       const qubits = cell.linkedQubits || [q];
       qubits.forEach(lq => processed.add(`${s}:${lq}`));
-      operations.push({ gate: cell.gate, qubits, param: cell.param, rawParam: cell.param, step: s });
+      const op = { gate: cell.gate, qubits, param: cell.param, rawParam: cell.param, step: s };
+      if (cell.controlStates) op.controlStates = [...cell.controlStates];
+      operations.push(op);
     }
   }
 
@@ -577,6 +579,77 @@ export function runExportTests() {
     const code = exportOpenQasm(data);
     expect(code.includes("ry(3 * pi / 4) q[0];")).toBe(true);
     expect(code.includes("(3 / 4)")).toBe(false);
+  });
+
+  console.log("\n§ Open Controls (0-Control ○) Exports");
+
+  test("0-control CNOT and mixed Toffoli export natively across Qiskit, Cirq, OpenQASM 3.0, and LaTeX", () => {
+    const data = makeCircuit(3, 0, [
+      {
+        0: { gate: "CNOT", linkedQubits: [0, 1], controlStates: [0, 1] },
+        1: { gate: "CNOT", linkedQubits: [0, 1], controlStates: [0, 1] },
+      },
+      {
+        0: { gate: "Toffoli", linkedQubits: [0, 1, 2], controlStates: [0, 1, 1] },
+        1: { gate: "Toffoli", linkedQubits: [0, 1, 2], controlStates: [0, 1, 1] },
+        2: { gate: "Toffoli", linkedQubits: [0, 1, 2], controlStates: [0, 1, 1] },
+      },
+    ]);
+
+    const qk = exportQiskit(data);
+    expect(qk.includes("qc.cx(0, 1, ctrl_state=0)")).toBe(true);
+    expect(qk.includes('qc.ccx(0, 1, 2, ctrl_state="10")')).toBe(true);
+
+    const cq = exportCirq(data);
+    expect(cq.includes("cirq.X.controlled(control_values=[0])(qubits[0], qubits[1])")).toBe(true);
+    expect(
+      cq.includes(
+        "cirq.X.controlled(num_controls=2, control_values=[0, 1])(qubits[0], qubits[1], qubits[2])",
+      ),
+    ).toBe(true);
+
+    const qa = exportOpenQasm(data);
+    expect(qa.includes("negctrl @ x q[0], q[1];")).toBe(true);
+    expect(qa.includes("negctrl @ ctrl @ x q[0], q[1], q[2];")).toBe(true);
+
+    const lx = exportLatex(data);
+    expect(lx.includes("\\ctrlo{1}")).toBe(true);
+    expect(lx.includes("\\ctrl{1}")).toBe(true);
+  });
+
+  test("Open-control CZ (○○) and mixed MCX export cleanly across all four exporters", () => {
+    const data = makeCircuit(4, 0, [
+      {
+        0: { gate: "CZ", linkedQubits: [0, 1], controlStates: [0, 0] },
+        1: { gate: "CZ", linkedQubits: [0, 1], controlStates: [0, 0] },
+      },
+      {
+        0: { gate: "MCX", linkedQubits: [0, 1, 2, 3], controlStates: [0, 1, 0, 1] },
+        1: { gate: "MCX", linkedQubits: [0, 1, 2, 3], controlStates: [0, 1, 0, 1] },
+        2: { gate: "MCX", linkedQubits: [0, 1, 2, 3], controlStates: [0, 1, 0, 1] },
+        3: { gate: "MCX", linkedQubits: [0, 1, 2, 3], controlStates: [0, 1, 0, 1] },
+      },
+    ]);
+
+    const qk = exportQiskit(data);
+    expect(qk.includes("qc.cz(0, 1)")).toBe(true);
+    expect(qk.includes("qc.mcx([0, 1, 2], 3)")).toBe(true);
+
+    const cq = exportCirq(data);
+    expect(cq.includes("cirq.CZ(qubits[0], qubits[1])")).toBe(true);
+    expect(
+      cq.includes(
+        "cirq.X.controlled(num_controls=3, control_values=[0, 1, 0])(qubits[0], qubits[1], qubits[2], qubits[3])",
+      ),
+    ).toBe(true);
+
+    const qa = exportOpenQasm(data);
+    expect(qa.includes("cz q[0], q[1];")).toBe(true);
+    expect(qa.includes("negctrl @ ctrl @ negctrl @ x q[0], q[1], q[2], q[3];")).toBe(true);
+
+    const lx = exportLatex(data);
+    expect(lx.includes("\\controlo")).toBe(true);
+    expect(lx.includes("\\ctrlo{1}")).toBe(true);
   });
 
   return suite.report();

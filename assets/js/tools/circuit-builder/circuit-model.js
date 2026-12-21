@@ -3,6 +3,7 @@
 // Manages qubits, steps (columns), and gate placements.
 
 import { QuantumGates } from "../../core/quantum-gates.js";
+import { GateSymbolRenderer } from "../../core/gate-symbol-renderer.js";
 import { CircuitSerializer } from "./circuit-serializer.js";
 
 // Note: EntanglementTracker is accessed via global namespace to avoid circular dependencies
@@ -134,8 +135,38 @@ export const CircuitModel = (() => {
     return true;
   }
 
+  // Resolve per-wire role for a multi-qubit gate position
+  function getMultiGateRole(gateName, index, total) {
+    if (gateName === "CSWAP") {
+      return index === 0 ? "control" : "target";
+    }
+    return index === total - 1 ? "target" : "control";
+  }
+
+  // Normalize controlStates so only quantum "dot" positions may be 0; returns null if all 1
+  function normalizeControlStates(gateName, qubits, rawStates) {
+    if (!Array.isArray(rawStates) || rawStates.length !== qubits.length) {
+      return null;
+    }
+    const info = QuantumGates.get(gateName);
+    if (!info || info.type !== "multi") {
+      return null;
+    }
+    let hasOpen = false;
+    const normalized = qubits.map((_, i) => {
+      const role = getMultiGateRole(gateName, i, qubits.length);
+      const isDot = GateSymbolRenderer.resolveGateSymbol(info, role).kind === "dot";
+      if (isDot && rawStates[i] === 0) {
+        hasOpen = true;
+        return 0;
+      }
+      return 1;
+    });
+    return hasOpen ? normalized : null;
+  }
+
   // Place a multi-qubit gate
-  function placeMultiGate(step, qubits, gateName, recordHistory = true) {
+  function placeMultiGate(step, qubits, gateName, recordHistory = true, controlStates = null) {
     const info = QuantumGates.get(gateName);
     if (!info || info.type !== "multi") {
       return false;
@@ -170,26 +201,61 @@ export const CircuitModel = (() => {
       clearCellAt(step, q);
     }
 
+    const normalizedStates = normalizeControlStates(gateName, qubits, controlStates);
+
     // Place on all involved qubits
     for (let i = 0; i < qubits.length; i++) {
-      const role =
-        gateName === "CSWAP"
-          ? i === 0
-            ? "control"
-            : "target"
-          : i === qubits.length - 1
-            ? "target"
-            : "control";
-      grid[step][qubits[i]] = {
+      const role = getMultiGateRole(gateName, i, qubits.length);
+      const cell = {
         gate: gateName,
         param: null,
         linkedQubits: [...qubits],
         role,
         roleIndex: i,
       };
+      if (normalizedStates) {
+        cell.controlStates = [...normalizedStates];
+      }
+      grid[step][qubits[i]] = cell;
     }
 
     return true;
+  }
+
+  // Toggle a quantum control dot between 1-control (●) and 0-control (○)
+  function toggleControlState(step, qubit, recordHistory = true) {
+    const cell = grid[step]?.[qubit];
+    if (!cell || !cell.linkedQubits || cell.roleIndex == null) {
+      return null;
+    }
+    if (!GateSymbolRenderer.isControlDotCell(cell, QuantumGates.get)) {
+      return null;
+    }
+
+    if (recordHistory) {
+      saveState();
+    }
+
+    const current = cell.controlStates
+      ? [...cell.controlStates]
+      : new Array(cell.linkedQubits.length).fill(1);
+    const nextVal = current[cell.roleIndex] === 0 ? 1 : 0;
+    current[cell.roleIndex] = nextVal;
+    const normalized = normalizeControlStates(cell.gate, cell.linkedQubits, current);
+
+    for (const lq of cell.linkedQubits) {
+      const linkedCell = grid[step]?.[lq];
+      if (!linkedCell) {
+        continue;
+      }
+      if (normalized) {
+        linkedCell.controlStates = [...normalized];
+      } else {
+        delete linkedCell.controlStates;
+      }
+    }
+
+    return nextVal;
   }
 
   // Remove a gate
@@ -414,13 +480,17 @@ export const CircuitModel = (() => {
                 
                 if (slot.linkedQubits) {
                   slot.linkedQubits.forEach(q => subProcessed.add(q));
-                  ops.push({
+                  const subOp = {
                     gate: slot.gate,
                     qubits: slot.linkedQubits.map(q => minQ + q),
                     param: subParam,
                     rawParam: rawSubParam,
                     step: s
-                  });
+                  };
+                  if (slot.controlStates) {
+                    subOp.controlStates = [...slot.controlStates];
+                  }
+                  ops.push(subOp);
                 }
               }
             }
@@ -447,13 +517,17 @@ export const CircuitModel = (() => {
           }
         }
 
-        ops.push({
+        const op = {
           gate: cell.gate,
           qubits: cell.linkedQubits || [q],
           param: finalParam,
           rawParam: rawParam,
           step: s,
-        });
+        };
+        if (cell.controlStates) {
+          op.controlStates = [...cell.controlStates];
+        }
+        ops.push(op);
       }
     }
     return ops;
@@ -508,6 +582,7 @@ export const CircuitModel = (() => {
     placeMultiGate,
     removeGate,
     updateParam,
+    toggleControlState,
     addQubit,
     removeQubit,
     addCbit,

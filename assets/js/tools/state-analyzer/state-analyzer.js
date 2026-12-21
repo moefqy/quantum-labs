@@ -308,7 +308,12 @@ class StateAnalyzer extends UIComponent {
             newSteps[oldStep][q] = null;
           });
           newQubits.forEach((q) => this.clearLinkedCell(newSteps[newStep], q));
-          this.writeGate(newSteps[newStep], gateData.gate, newQubits);
+          this.writeGate(
+            newSteps[newStep],
+            gateData.gate,
+            newQubits,
+            gateData.controlStates || null,
+          );
           this.setState({ steps: newSteps });
         },
         onPlace: (step, gate, qubits) => {
@@ -320,6 +325,18 @@ class StateAnalyzer extends UIComponent {
         },
         onDelete: (step, qubit) => {
           this.clearCell(step, qubit);
+        },
+        onToggleControl: (step, qubit) => {
+          const nextSteps = this.state.steps.map((s) => [...s]);
+          if (
+            GateSymbolRenderer.toggleStepControlState(
+              nextSteps[step],
+              qubit,
+              QuantumGates.get,
+            ) !== null
+          ) {
+            this.setState({ steps: nextSteps });
+          }
         },
         onPendingChange: (pending) => {
           this.saPending = pending;
@@ -346,13 +363,26 @@ class StateAnalyzer extends UIComponent {
   }
 
   // Write a single or two-qubit gate into a step column
-  writeGate(stepArr, gate, qubits) {
+  writeGate(stepArr, gate, qubits, controlStates = null) {
     if (qubits.length === 1) {
       stepArr[qubits[0]] = { gate, role: "single" };
     } else {
       const [controlQ, targetQ] = qubits;
-      stepArr[controlQ] = { gate, role: "control", linkedQubits: [...qubits] };
-      stepArr[targetQ] = { gate, role: "target", linkedQubits: [...qubits] };
+      const controlProps = controlStates
+        ? { controlStates: [...controlStates] }
+        : {};
+      stepArr[controlQ] = {
+        gate,
+        role: "control",
+        linkedQubits: [...qubits],
+        ...controlProps,
+      };
+      stepArr[targetQ] = {
+        gate,
+        role: "target",
+        linkedQubits: [...qubits],
+        ...controlProps,
+      };
     }
   }
 
@@ -467,7 +497,8 @@ class StateAnalyzer extends UIComponent {
         } else if (cell && (cell.role === "control" || cell.role === "target")) {
           const sym = GateSymbolRenderer.resolveGateSymbol(QuantumGates.get(cell.gate), cell.role);
           if (sym.kind === "dot") {
-            gateHtml = '<div class="placed-gate multi-gate"><div class="control-dot"></div></div>';
+            const isOpen = GateSymbolRenderer.isOpenControlCell(cell, q);
+            gateHtml = `<div class="placed-gate multi-gate"><div class="control-dot${isOpen ? " open" : ""}"></div></div>`;
           } else if (sym.kind === "cross") {
             gateHtml = '<div class="placed-gate multi-gate"><div class="target-symbol"></div></div>';
           } else if (sym.kind === "swap") {

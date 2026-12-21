@@ -2,6 +2,7 @@
 // Controls the modal interface for composing custom sub-circuits.
 
 import { GateMath } from "../../core/math-renderer.js";
+import { GateSymbolRenderer } from "../../core/gate-symbol-renderer.js";
 import { QuantumGates } from "../../core/quantum-gates.js";
 import { CircuitEditor } from "../../tools/circuit-builder/circuit-editor.js";
 import { MiniCircuitRenderer } from "./mini-circuit-renderer.js";
@@ -136,7 +137,15 @@ export const MiniCircuitModal = (() => {
         if (!miniEditor) {
           return;
         }
-        MiniCircuitRenderer.render(gridEl, { numQubits, steps: stepsData, pendingMulti: miniEditor.getPending ? miniEditor.getPending() : null }, miniEditor);
+        MiniCircuitRenderer.render(
+          gridEl,
+          {
+            numQubits,
+            steps: stepsData,
+            pendingMulti: miniEditor.getPending ? miniEditor.getPending() : null,
+          },
+          miniEditor,
+        );
         const addBtn = gridEl.querySelector(".add-step-btn");
         if (addBtn) {
           addBtn.addEventListener("click", () => {
@@ -144,23 +153,6 @@ export const MiniCircuitModal = (() => {
             renderGrid();
           });
         }
-        
-        // Bind edit param buttons
-        gridEl.querySelectorAll(".edit-param-btn").forEach(btn => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const cell = btn.closest(".et-cell");
-            if (!cell) {
-              return;
-            }
-            const step = parseInt(cell.getAttribute("data-step"), 10);
-            const qubit = parseInt(cell.getAttribute("data-qubit"), 10);
-            const slot = stepsData[step][qubit];
-            if (slot) {
-              showParamPopover(step, qubit, slot.gate, cell, false);
-            }
-          });
-        });
       };
 
       const showParamPopover = (step, qubit, gate, referenceEl, isNew) => {
@@ -274,6 +266,23 @@ export const MiniCircuitModal = (() => {
           clearMiniGate(s, q);
           renderGrid();
         },
+        onEditParam: (step, qubit, cellEl) => {
+          const slot = stepsData[step]?.[qubit];
+          if (slot) {
+            showParamPopover(step, qubit, slot.gate, cellEl, false);
+          }
+        },
+        onToggleControl: (step, qubit) => {
+          if (
+            GateSymbolRenderer.toggleStepControlState(
+              stepsData[step],
+              qubit,
+              QuantumGates.get,
+            ) !== null
+          ) {
+            renderGrid();
+          }
+        },
         onMove: (oldStep, oldQubit, newStep, newQubit) => {
           const slot = stepsData[oldStep][oldQubit];
           if (!slot || !slot.gate || slot.role === "wire") {
@@ -290,6 +299,9 @@ export const MiniCircuitModal = (() => {
           
           const savedGate = slot.gate;
           const savedParam = slot.param;
+          const savedControlStates = slot.controlStates
+            ? [...slot.controlStates]
+            : null;
 
           // Clear old gate without wiping unrelated intermediate gates
           clearMiniGate(oldStep, oldQubit);
@@ -322,7 +334,11 @@ export const MiniCircuitModal = (() => {
                   : i === q.length - 1
                     ? "target"
                     : "control";
-              stepsData[newStep][q[i]] = { gate: g, role, linkedQubits: [...q], param: savedParam };
+              const movedCell = { gate: g, role, linkedQubits: [...q], param: savedParam };
+              if (savedControlStates) {
+                movedCell.controlStates = [...savedControlStates];
+              }
+              stepsData[newStep][q[i]] = movedCell;
             }
           }
           renderGrid();

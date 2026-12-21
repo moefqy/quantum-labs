@@ -83,15 +83,18 @@ export function exportLatex(circuitData) {
         continue;
       }
 
+      const ctrlCmd = (idx, dist) =>
+        cell.controlStates?.[idx] === 0 ? `\\ctrlo{${dist}}` : `\\ctrl{${dist}}`;
+
       if (gate === "CNOT" || gate === "CZ" || gate === "CY" || gate === "CP") {
         const isControl = linked[0] === w;
         const targetQ = linked[1];
         if (isControl) {
-          parts.push(`\\ctrl{${targetQ - w}}`);
+          parts.push(ctrlCmd(0, targetQ - w));
         } else if (gate === "CNOT") {
           parts.push("\\targ");
         } else if (gate === "CZ") {
-          parts.push("\\gate{Z}");
+          parts.push(cell.controlStates?.[1] === 0 ? "\\controlo" : "\\gate{Z}");
         } else if (gate === "CY") {
           parts.push("\\gate{Y}");
         } else {
@@ -112,7 +115,8 @@ export function exportLatex(circuitData) {
           const sorted = [...linked].sort((a, b) => a - b);
           const idx = sorted.indexOf(w);
           const nextQ = idx < sorted.length - 1 ? sorted[idx + 1] : sorted[idx - 1];
-          parts.push(`\\ctrl{${nextQ - w}}`);
+          const ctrlIdx = linked.indexOf(w);
+          parts.push(ctrlCmd(ctrlIdx, nextQ - w));
         }
       } else if (gate === "CSWAP") {
         const ctrlQ = linked[0];
@@ -120,7 +124,7 @@ export function exportLatex(circuitData) {
         const idx = sorted.indexOf(w);
         if (w === ctrlQ) {
           const nextQ = idx < sorted.length - 1 ? sorted[idx + 1] : sorted[idx - 1];
-          parts.push(`\\ctrl{${nextQ - w}}`);
+          parts.push(ctrlCmd(0, nextQ - w));
         } else {
           const nextQ = idx < sorted.length - 1 ? sorted[idx + 1] : null;
           parts.push(nextQ != null ? `\\qswap \\qwx[${nextQ - w}]` : "\\qswap");

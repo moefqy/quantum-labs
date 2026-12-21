@@ -4,6 +4,9 @@
 
 import { QuantumGates } from "../assets/js/core/quantum-gates.js";
 import { QuantumMath } from "../assets/js/core/quantum-math.js";
+import { GateSymbolRenderer } from "../assets/js/core/gate-symbol-renderer.js";
+import { CircuitModel } from "../assets/js/tools/circuit-builder/circuit-model.js";
+import { CircuitSerializer } from "../assets/js/tools/circuit-builder/circuit-serializer.js";
 import { BlochMath } from "../assets/js/tools/bloch-explorer/bloch-math.js";
 import { StateAnalyzerMath } from "../assets/js/tools/state-analyzer/state-analyzer-math.js";
 import {
@@ -288,6 +291,155 @@ export function runEngineTests() {
         expect(cyS.totalU[r][c][1]).toBeCloseTo(czCx.totalU[r][c][1]);
       }
     }
+  });
+
+  console.log("\n§ Open Controls (0-Control ○)");
+
+  test("0-control CNOT flips target iff control is |0⟩", () => {
+    const r00 = runCircuit(2, [{ gate: "CNOT", qubits: [0, 1], controlStates: [0, 1] }]);
+    assertBasisState(r00.state, 1); // |00⟩ → |01⟩
+
+    const r10 = runCircuit(2, [
+      { gate: "X", qubits: [0] },
+      { gate: "CNOT", qubits: [0, 1], controlStates: [0, 1] },
+    ]);
+    assertBasisState(r10.state, 2); // |10⟩ → |10⟩
+  });
+
+  test("CZ with open controls (○●, ●○, ○○) negates exact matching basis state", () => {
+    // ○● negates |01⟩
+    const r01 = runCircuit(2, [
+      { gate: "X", qubits: [1] },
+      { gate: "CZ", qubits: [0, 1], controlStates: [0, 1] },
+    ]);
+    assertAmp(r01.state, 1, -1, 0);
+
+    // ●○ negates |10⟩
+    const r10 = runCircuit(2, [
+      { gate: "X", qubits: [0] },
+      { gate: "CZ", qubits: [0, 1], controlStates: [1, 0] },
+    ]);
+    assertAmp(r10.state, 2, -1, 0);
+
+    // ○○ negates |00⟩ only
+    const r00 = runCircuit(2, [{ gate: "CZ", qubits: [0, 1], controlStates: [0, 0] }]);
+    assertAmp(r00.state, 0, -1, 0);
+    const r11 = runCircuit(2, [
+      { gate: "X", qubits: [0] },
+      { gate: "X", qubits: [1] },
+      { gate: "CZ", qubits: [0, 1], controlStates: [0, 0] },
+    ]);
+    assertAmp(r11.state, 3, 1, 0);
+  });
+
+  test("0-control CY, CP, CSWAP, mixed Toffoli (○●⊕), and mixed MCX (○●○⊕)", () => {
+    // 0-control CY on |00⟩ → i|01⟩
+    const rCy = runCircuit(2, [{ gate: "CY", qubits: [0, 1], controlStates: [0, 1] }]);
+    assertAmp(rCy.state, 1, 0, 1);
+
+    // 0-control CP(π) on |01⟩ → -|01⟩
+    const rCp = runCircuit(2, [
+      { gate: "X", qubits: [1] },
+      { gate: "CP", qubits: [0, 1], param: Math.PI, controlStates: [0, 1] },
+    ]);
+    assertAmp(rCp.state, 1, -1, 0);
+
+    // 0-control CSWAP on |001⟩ → |010⟩, untouched on |101⟩
+    const rSwap = runCircuit(3, [
+      { gate: "X", qubits: [2] },
+      { gate: "CSWAP", qubits: [0, 1, 2], controlStates: [0, 1, 1] },
+    ]);
+    assertBasisState(rSwap.state, 2); // |010⟩
+    const rNoSwap = runCircuit(3, [
+      { gate: "X", qubits: [0] },
+      { gate: "X", qubits: [2] },
+      { gate: "CSWAP", qubits: [0, 1, 2], controlStates: [0, 1, 1] },
+    ]);
+    assertBasisState(rNoSwap.state, 5); // |101⟩
+
+    // Mixed Toffoli (q0=○, q1=●, q2=⊕): fires on |010⟩ → |011⟩, not on |110⟩
+    const rTofFire = runCircuit(3, [
+      { gate: "X", qubits: [1] },
+      { gate: "Toffoli", qubits: [0, 1, 2], controlStates: [0, 1, 1] },
+    ]);
+    assertBasisState(rTofFire.state, 3); // |011⟩
+    const rTofSkip = runCircuit(3, [
+      { gate: "X", qubits: [0] },
+      { gate: "X", qubits: [1] },
+      { gate: "Toffoli", qubits: [0, 1, 2], controlStates: [0, 1, 1] },
+    ]);
+    assertBasisState(rTofSkip.state, 6); // |110⟩
+
+    // Mixed MCX (q0=○, q1=●, q2=○, q3=⊕): fires on |0100⟩ → |0101⟩
+    const rMcx = runCircuit(4, [
+      { gate: "X", qubits: [1] },
+      { gate: "MCX", qubits: [0, 1, 2, 3], controlStates: [0, 1, 0, 1] },
+    ]);
+    assertBasisState(rMcx.state, 5); // |0101⟩
+  });
+
+  test("CircuitModel.toggleControlState, undo/redo, and CircuitSerializer ~q round-trip", () => {
+    CircuitModel.init(3, 0, 4);
+    CircuitModel.placeMultiGate(0, [0, 1, 2], "Toffoli");
+
+    // Target wire (⊕) cannot be toggled
+    expect(CircuitModel.toggleControlState(0, 2)).toBe(null);
+
+    // Toggle q0 to 0-control (○)
+    expect(CircuitModel.toggleControlState(0, 0)).toBe(0);
+    expect(CircuitModel.getCell(0, 0).controlStates.join(",")).toBe("0,1,1");
+    expect(CircuitModel.getCell(0, 2).controlStates.join(",")).toBe("0,1,1");
+
+    // Serialize → ~0,1,2:Toffoli:
+    const qs = CircuitSerializer.encode(CircuitModel, "exact", 0);
+    expect(decodeURIComponent(qs).includes("0:~0,1,2:Toffoli:")).toBe(true);
+
+    // Undo restores default (no controlStates)
+    expect(CircuitModel.undo()).toBe(true);
+    expect(CircuitModel.getCell(0, 0).controlStates).toBe(undefined);
+
+    // Decode restores exact open-control state
+    const restored = CircuitModel.loadFromUrlParams(qs);
+    expect(restored !== null).toBe(true);
+    expect(CircuitModel.getCell(0, 0).controlStates.join(",")).toBe("0,1,1");
+
+    // Toggling back to 1 clears controlStates cleanly
+    expect(CircuitModel.toggleControlState(0, 0)).toBe(1);
+    expect(CircuitModel.getCell(0, 0).controlStates).toBe(undefined);
+  });
+
+  test("GateSymbolRenderer.toggleStepControlState and StateAnalyzerMath handle 0-controls", () => {
+    const step = [
+      { gate: "CNOT", role: "control", linkedQubits: [0, 1] },
+      { gate: "CNOT", role: "target", linkedQubits: [0, 1] },
+    ];
+    expect(GateSymbolRenderer.toggleStepControlState(step, 1, QuantumGates.get)).toBe(null);
+    expect(GateSymbolRenderer.toggleStepControlState(step, 0, QuantumGates.get)).toBe(0);
+    expect(step[0].controlStates.join(",")).toBe("0,1");
+    expect(step[1].controlStates.join(",")).toBe("0,1");
+
+    // 0-CNOT maps |00⟩ → |01⟩ in StateAnalyzerMath
+    const saCnot = StateAnalyzerMath.analyzeCircuit(2, [step]);
+    expect(saCnot.outVec[0][0]).toBeCloseTo(0);
+    expect(saCnot.outVec[1][0]).toBeCloseTo(1);
+    expect(saCnot.steps[0].symbolTex).toBe("\\mathbf{C}_0\\mathbf{X}_{0\\to 1}");
+
+    // 00-CZ negates |00⟩ in StateAnalyzerMath
+    const czStep = [
+      { gate: "CZ", role: "control", linkedQubits: [0, 1] },
+      { gate: "CZ", role: "target", linkedQubits: [0, 1] },
+    ];
+    expect(GateSymbolRenderer.toggleStepControlState(czStep, 0, QuantumGates.get)).toBe(0);
+    expect(GateSymbolRenderer.toggleStepControlState(czStep, 1, QuantumGates.get)).toBe(0);
+    const saCz = StateAnalyzerMath.analyzeCircuit(2, [czStep]);
+    expect(saCz.outVec[0][0]).toBeCloseTo(-1);
+    expect(saCz.totalU[0][0][0]).toBeCloseTo(-1);
+    expect(saCz.totalU[3][3][0]).toBeCloseTo(1);
+
+    // Toggling both CZ dots back to 1 removes controlStates
+    expect(GateSymbolRenderer.toggleStepControlState(czStep, 0, QuantumGates.get)).toBe(1);
+    expect(GateSymbolRenderer.toggleStepControlState(czStep, 1, QuantumGates.get)).toBe(1);
+    expect(czStep[0].controlStates).toBe(undefined);
   });
 
   return suite.report();

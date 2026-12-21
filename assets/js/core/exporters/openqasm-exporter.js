@@ -171,11 +171,22 @@ export function exportOpenQasm(circuitData) {
       continue;
     }
 
-    // Multi-controlled X using OpenQASM 3.0 ctrl modifier
-    if (gate === "MCX") {
+    const hasOpenControl =
+      Array.isArray(op.controlStates) && op.controlStates.some((s) => s === 0);
+
+    // Multi-controlled X using OpenQASM 3.0 ctrl / negctrl modifiers
+    if (gate === "MCX" || (gate === "Toffoli" && hasOpenControl)) {
       const controls = op.qubits.slice(0, -1);
       const qargs = op.qubits.map((q) => `q[${q}]`).join(", ");
-      if (controls.length === 1) {
+      if (hasOpenControl) {
+        const states = op.controlStates.slice(0, -1);
+        const allOpen = states.every((s) => s === 0);
+        const mod =
+          allOpen && states.length > 1
+            ? `negctrl(${states.length})`
+            : states.map((s) => (s === 0 ? "negctrl" : "ctrl")).join(" @ ");
+        lines.push(`${mod} @ x ${qargs};`);
+      } else if (controls.length === 1) {
         lines.push(`cx ${qargs};`);
       } else if (controls.length === 2) {
         lines.push(`ccx ${qargs};`);
@@ -183,6 +194,44 @@ export function exportOpenQasm(circuitData) {
         lines.push(`ctrl(${controls.length}) @ x ${qargs};`);
       }
       continue;
+    }
+
+    // Controlled gates with 0-controls using OpenQASM 3.0 negctrl
+    if (hasOpenControl) {
+      const quantumQubits = op.qubits.filter((q) => q < numQubits);
+      const qargs = quantumQubits.map((q) => `q[${q}]`).join(", ");
+      if (gate === "CNOT") {
+        lines.push(`negctrl @ x ${qargs};`);
+        continue;
+      }
+      if (gate === "CY") {
+        lines.push(`negctrl @ y ${qargs};`);
+        continue;
+      }
+      if (gate === "CSWAP") {
+        lines.push(`negctrl @ swap ${qargs};`);
+        continue;
+      }
+      if (gate === "CP") {
+        lines.push(`negctrl @ p(${formatQasmAngle(activeParam)}) ${qargs};`);
+        continue;
+      }
+      if (gate === "CZ") {
+        const [q0, q1] = quantumQubits;
+        const [s0, s1] = op.controlStates;
+        if (s0 === 0 && s1 === 0) {
+          lines.push(`x q[${q0}];`);
+          lines.push(`x q[${q1}];`);
+          lines.push(`cz q[${q0}], q[${q1}];`);
+          lines.push(`x q[${q0}];`);
+          lines.push(`x q[${q1}];`);
+        } else if (s0 === 0) {
+          lines.push(`negctrl @ z q[${q0}], q[${q1}];`);
+        } else {
+          lines.push(`negctrl @ z q[${q1}], q[${q0}];`);
+        }
+        continue;
+      }
     }
 
     // Standard single and multi-qubit gates

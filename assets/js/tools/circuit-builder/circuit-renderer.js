@@ -135,9 +135,18 @@ export const CircuitRenderer = (() => {
           break;
         }
         case "dot": {
+          const isOpen = GateSymbolRenderer.isOpenControlCell(cell, qubit);
           const dot = document.createElement("div");
-          dot.className = "control-dot";
+          dot.className = isOpen ? "control-dot open" : "control-dot";
           el.appendChild(dot);
+
+          const toggleBtn = document.createElement("div");
+          toggleBtn.className = "edit-param-btn toggle-control-btn";
+          toggleBtn.innerHTML = Icons.toggleControl;
+          toggleBtn.title = isOpen
+            ? "Switch to 1-Control"
+            : "Switch to 0-Control";
+          el.appendChild(toggleBtn);
           break;
         }
         case "cross": {

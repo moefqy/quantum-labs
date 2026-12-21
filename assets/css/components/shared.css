@@ -616,6 +616,45 @@
   color: var(--smoke);
 }
 
+/* Gate Action Button (Edit Parameter & Toggle Control) */
+.edit-param-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--chalk);
+  background: var(--carbon);
+  border: 1px solid var(--wire-light);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 0.2s var(--ease-out);
+  cursor: pointer;
+}
+.edit-param-btn svg {
+  width: 12px;
+  height: 12px;
+}
+.ql-placed-gate:hover .edit-param-btn,
+.ql-placed-gate.selected .edit-param-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+.edit-param-btn:hover {
+  color: var(--on-accent);
+  background: var(--ember-fill);
+  border-color: var(--ember);
+}
+.drag-ghost .edit-param-btn {
+  display: none;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .ql-mobile-toggle {

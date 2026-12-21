@@ -6,6 +6,7 @@ import { AppState } from "../../core/app-state.js";
 import { EventBus } from "../../core/event-bus.js";
 import { CircuitEditor } from "./circuit-editor.js";
 import { QuantumGates } from "../../core/quantum-gates.js";
+import { GateSymbolRenderer } from "../../core/gate-symbol-renderer.js";
 import { CircuitModel } from "./circuit-model.js";
 import { CircuitRenderer } from "./circuit-renderer.js";
 import { GateMath } from "../../core/math-renderer.js";
@@ -352,10 +353,13 @@ class CircuitBuilder extends UIComponent {
         }
         
         const info = QuantumGates.get(gateData.gate);
-        
+        const controlStates = gateData.controlStates
+          ? [...gateData.controlStates]
+          : null;
+
         CircuitModel.removeGate(oldStep, oldQubit, true); // single undo snapshot for the entire move
         if (info && info.type === "multi") {
-          CircuitModel.placeMultiGate(newStep, newQubits, gateData.gate, false);
+          CircuitModel.placeMultiGate(newStep, newQubits, gateData.gate, false, controlStates);
         } else {
           CircuitModel.placeGate(newStep, newQubits[0], gateData.gate, null, false);
         }
@@ -462,7 +466,53 @@ class CircuitBuilder extends UIComponent {
           UI.showToast("Gate deleted");
         }
       },
+
+      onEditParam: (step, qubit, anchorEl) => {
+        this.openParamEditor(step, qubit, anchorEl);
+      },
+
+      onToggleControl: (step, qubit) => {
+        if (CircuitModel.toggleControlState(step, qubit) !== null) {
+          CircuitRenderer.render();
+          EventBus.emit("simulation:update");
+        }
+      },
     });
+  }
+
+  // Open parameter popover or custom sub-circuit modal for a placed gate
+  openParamEditor(step, qubit, anchorEl) {
+    const cell = CircuitModel.getCell(step, qubit);
+    if (!cell) {
+      return;
+    }
+    if (cell.gate === "f(x)") {
+      let initialSteps = null;
+      let initialName = "";
+      if (cell.param) {
+        try {
+          const p = JSON.parse(cell.param);
+          initialSteps = p.steps;
+          initialName = p.name;
+        } catch {
+          // Fallback to empty custom gate defaults
+        }
+      }
+      (async () => {
+        const result = await MiniCircuitModal.prompt({
+          initialName,
+          numQubits: cell.linkedQubits.length,
+          initialSteps,
+          isNew: false,
+        });
+        if (result) {
+          CircuitModel.updateParam(step, cell.linkedQubits[0], JSON.stringify(result));
+          CircuitRenderer.render();
+        }
+      })();
+    } else {
+      this.showParamPopover(step, qubit, cell.gate, anchorEl, false);
+    }
   }
 
   // Rebind circuit events
@@ -504,8 +554,14 @@ class CircuitBuilder extends UIComponent {
     menu.style.left = `${e.clientX}px`;
     menu.classList.add("show");
     const editParamItem = menu.querySelector('[data-action="edit-param"]');
+    const toggleControlItem = menu.querySelector('[data-action="toggle-control"]');
+    const divider = menu.querySelector(".context-menu-divider");
     const info = QuantumGates.get(cell?.gate);
-    editParamItem.classList.toggle("hidden", !info?.param);
+    const showEditParam = Boolean(info?.param);
+    const showToggleControl = GateSymbolRenderer.isControlDotCell(cell, QuantumGates.get);
+    editParamItem.classList.toggle("hidden", !showEditParam);
+    toggleControlItem?.classList.toggle("hidden", !showToggleControl);
+    divider?.classList.toggle("hidden", !showEditParam && !showToggleControl);
 
     const cleanupMenu = () => {
       menu.classList.remove("show");
@@ -523,36 +579,16 @@ class CircuitBuilder extends UIComponent {
         CircuitModel.removeGate(step, qubit);
         CircuitRenderer.render();
         UI.showToast("Gate deleted");
+      } else if (action === "toggle-control") {
+        if (CircuitModel.toggleControlState(step, qubit) !== null) {
+          CircuitRenderer.render();
+          EventBus.emit("simulation:update");
+        }
       } else if (action === "edit-param") {
         const slot = document.querySelector(
           `.gate-slot[data-step="${step}"][data-qubit="${qubit}"]`,
         );
-        
-        if (cell.gate === "f(x)") {
-          let initialSteps = null;
-          let initialName = "";
-          if (cell.param) {
-            try {
-               const p = JSON.parse(cell.param);
-               initialSteps = p.steps;
-               initialName = p.name;
-            } catch(e) {}
-          }
-          (async () => {
-            const result = await MiniCircuitModal.prompt({
-               initialName,
-               numQubits: cell.linkedQubits.length,
-               initialSteps,
-               isNew: false
-            });
-            if (result) {
-               CircuitModel.updateParam(step, cell.linkedQubits[0], JSON.stringify(result));
-               CircuitRenderer.render();
-            }
-          })();
-        } else {
-          this.showParamPopover(step, qubit, cell.gate, slot || el, false);
-        }
+        this.openParamEditor(step, qubit, slot || el);
       }
       cleanupMenu();
     };
@@ -588,38 +624,6 @@ class CircuitBuilder extends UIComponent {
     const step = parseInt(el.dataset.step);
     const qubit = parseInt(el.dataset.qubit);
     const cell = CircuitModel.getGrid()[step]?.[qubit];
-    
-    // Check if the user clicked the edit pencil icon
-    if (e.target.closest(".edit-param-btn")) {
-      e.stopPropagation(); // prevent selection logic
-      const slot = document.querySelector(`.gate-slot[data-step="${step}"][data-qubit="${qubit}"]`);
-      if (cell.gate === "f(x)") {
-        let initialSteps = null;
-        let initialName = "";
-        if (cell.param) {
-          try {
-             const p = JSON.parse(cell.param);
-             initialSteps = p.steps;
-             initialName = p.name;
-          } catch(e) {}
-        }
-        (async () => {
-          const result = await MiniCircuitModal.prompt({
-             initialName,
-             numQubits: cell.linkedQubits.length,
-             initialSteps,
-             isNew: false
-          });
-          if (result) {
-             CircuitModel.updateParam(step, cell.linkedQubits[0], JSON.stringify(result));
-             CircuitRenderer.render();
-          }
-        })();
-      } else {
-        this.showParamPopover(step, qubit, cell.gate, slot || el, false);
-      }
-      return;
-    }
 
     const isSelected = el.classList.contains("selected");
     document
@@ -651,7 +655,8 @@ class CircuitBuilder extends UIComponent {
   handleGateDoubleClick(e) {
     if (
       document.querySelector(".editor-pending") ||
-      this.editor?.isIgnoringDelete?.()
+      this.editor?.isIgnoringDelete?.() ||
+      e.target.closest(".edit-param-btn")
     ) {
       return;
     }

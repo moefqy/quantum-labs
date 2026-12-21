@@ -80,9 +80,11 @@ export const StateAnalyzerMath = (() => {
         for (let q = 0; q < Math.min(col.length, 2); q++) {
           const cell = col[q];
           if (cell) {
-            next[s][q] = cell.linkedQubits
-              ? { ...cell, linkedQubits: [...cell.linkedQubits] }
-              : { ...cell };
+            next[s][q] = {
+              ...cell,
+              ...(cell.linkedQubits ? { linkedQubits: [...cell.linkedQubits] } : {}),
+              ...(cell.controlStates ? { controlStates: [...cell.controlStates] } : {}),
+            };
           }
         }
       }
@@ -115,26 +117,55 @@ export const StateAnalyzerMath = (() => {
   }
 
   // Format a two-qubit gate symbol as LaTeX
-  function twoQubitSymbolTex(gate, ctrl, targ) {
+  function twoQubitSymbolTex(gate, ctrl, targ, controlStates = null) {
+    const s0 = controlStates?.[0] === 0 ? 0 : 1;
+    const s1 = controlStates?.[1] === 0 ? 0 : 1;
     if (gate === "CNOT") {
-      return `\\mathbf{CX}_{${ctrl}\\to ${targ}}`;
+      return s0 === 0
+        ? `\\mathbf{C}_0\\mathbf{X}_{${ctrl}\\to ${targ}}`
+        : `\\mathbf{CX}_{${ctrl}\\to ${targ}}`;
     }
     if (gate === "CY") {
-      return `\\mathbf{CY}_{${ctrl}\\to ${targ}}`;
+      return s0 === 0
+        ? `\\mathbf{C}_0\\mathbf{Y}_{${ctrl}\\to ${targ}}`
+        : `\\mathbf{CY}_{${ctrl}\\to ${targ}}`;
     }
-    return gate === "CZ" || gate === "SWAP" ? `\\mathbf{${gate}}` : gateTex(gate);
+    if (gate === "CZ") {
+      if (s0 === 0 && s1 === 0) {
+        return "\\mathbf{C}_0\\mathbf{Z}_0";
+      }
+      if (s0 === 0) {
+        return `\\mathbf{C}_0\\mathbf{Z}_{${ctrl}\\to ${targ}}`;
+      }
+      if (s1 === 0) {
+        return `\\mathbf{C}_0\\mathbf{Z}_{${targ}\\to ${ctrl}}`;
+      }
+      return "\\mathbf{CZ}";
+    }
+    return gate === "SWAP" ? "\\mathbf{SWAP}" : gateTex(gate);
   }
 
   // Format a readable caption label for a two-qubit gate
-  function twoQubitLabel(gate, ctrl, targ) {
+  function twoQubitLabel(gate, ctrl, targ, controlStates = null) {
     const q = (i) => (i === 0 ? "q₀" : "q₁");
+    const s0 = controlStates?.[0] === 0 ? 0 : 1;
+    const s1 = controlStates?.[1] === 0 ? 0 : 1;
     if (gate === "CNOT") {
-      return `CNOT (${q(ctrl)} → ${q(targ)})`;
+      return `${s0 === 0 ? "0-CNOT" : "CNOT"} (${q(ctrl)} → ${q(targ)})`;
     }
     if (gate === "CY") {
-      return `Ctrl-Y (${q(ctrl)} → ${q(targ)})`;
+      return `${s0 === 0 ? "0-Ctrl-Y" : "Ctrl-Y"} (${q(ctrl)} → ${q(targ)})`;
     }
     if (gate === "CZ") {
+      if (s0 === 0 && s1 === 0) {
+        return "00-Control-Z (q₀, q₁)";
+      }
+      if (s0 === 0) {
+        return `0-Control-Z (${q(ctrl)} → ${q(targ)})`;
+      }
+      if (s1 === 0) {
+        return `0-Control-Z (${q(targ)} → ${q(ctrl)})`;
+      }
       return "Control-Z (q₀, q₁)";
     }
     if (gate === "SWAP") {
@@ -158,17 +189,35 @@ export const StateAnalyzerMath = (() => {
     ];
   }
 
-  // Get 4x4 matrix for a supported two-qubit gate
-  function getTwoQubitMatrix(gate, ctrl, targ) {
+  // Get 4x4 matrix for a supported two-qubit gate (with optional 0-control X-conjugation)
+  function getTwoQubitMatrix(gate, ctrl, targ, controlStates = null) {
     const valid = (ctrl === 0 && targ === 1) || (ctrl === 1 && targ === 0);
     if (!valid) {
       return QuantumMath.tensorProduct2x2(IDENTITY_FLAT, IDENTITY_FLAT);
     }
     const key = gate === "CNOT" || gate === "CY" ? `${gate}:${ctrl}${targ}` : gate;
     const mat = TWO_QUBIT_MATRICES[key];
-    return mat
-      ? mat.map((row) => row.map(([r, i]) => [r, i]))
-      : QuantumMath.tensorProduct2x2(IDENTITY_FLAT, IDENTITY_FLAT);
+    if (!mat) {
+      return QuantumMath.tensorProduct2x2(IDENTITY_FLAT, IDENTITY_FLAT);
+    }
+    let flipMask = 0;
+    if (Array.isArray(controlStates)) {
+      if (controlStates[0] === 0) {
+        flipMask |= 1 << (1 - ctrl);
+      }
+      if (controlStates[1] === 0) {
+        flipMask |= 1 << (1 - targ);
+      }
+    }
+    if (flipMask === 0) {
+      return mat.map((row) => row.map(([r, i]) => [r, i]));
+    }
+    return Array.from({ length: 4 }, (_, r) =>
+      Array.from({ length: 4 }, (_, c) => [
+        mat[r ^ flipMask][c ^ flipMask][0],
+        mat[r ^ flipMask][c ^ flipMask][1],
+      ]),
+    );
   }
 
   // Compute the unitary matrix and metadata for a single step column
@@ -193,13 +242,14 @@ export const StateAnalyzerMath = (() => {
     if (ctrlCell) {
       const [ctrl, targ] = ctrlCell.linkedQubits;
       if ((ctrl === 0 && targ === 1) || (ctrl === 1 && targ === 0)) {
-        const symbolTex = twoQubitSymbolTex(ctrlCell.gate, ctrl, targ);
+        const controlStates = ctrlCell.controlStates || null;
+        const symbolTex = twoQubitSymbolTex(ctrlCell.gate, ctrl, targ, controlStates);
         return {
           kind: "multi",
-          matrix: getTwoQubitMatrix(ctrlCell.gate, ctrl, targ),
+          matrix: getTwoQubitMatrix(ctrlCell.gate, ctrl, targ, controlStates),
           symbolTex,
           factorTex: symbolTex,
-          label: twoQubitLabel(ctrlCell.gate, ctrl, targ),
+          label: twoQubitLabel(ctrlCell.gate, ctrl, targ, controlStates),
         };
       }
     }

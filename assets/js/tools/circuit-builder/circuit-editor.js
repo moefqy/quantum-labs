@@ -22,10 +22,12 @@ export const CircuitEditor = (() => {
     getGateInfo,
     onPlace,
     onDelete,
-    onMove, // NEW: (oldStep, oldQubit, newStep, newQubit) => void
+    onMove,
+    onEditParam,
+    onToggleControl,
     onPendingChange,
-    onSelectChange, // optional: (gate | null) => void
-    onBeforePlace, // optional: (step, qubit, gate, currentQubits) => boolean
+    onSelectChange,
+    onBeforePlace,
   }) {
     // Internal state
     let selectedGate = null; // gate name currently active in palette
@@ -225,6 +227,10 @@ export const CircuitEditor = (() => {
       gridContainer.querySelectorAll(".ql-drop-zone").forEach((slot) => {
         // Click — place gate or complete multi-gate
         const onClick = (e) => {
+          // Never intercept clicks on gate action buttons
+          if (e.target.closest(".edit-param-btn")) {
+            return;
+          }
           // If clicking on a placed gate, don't intercept (let gate handlers work)
           if (e.target.closest(".ql-placed-gate") && !pending) {
             return;
@@ -259,7 +265,10 @@ export const CircuitEditor = (() => {
         // Double-click - Gate Deletion
         const onDblClick = (e) => {
           e.stopPropagation();
-          if (ignoreNextDelete) {
+          if (
+            ignoreNextDelete ||
+            e.target.closest(".edit-param-btn")
+          ) {
             return;
           }
           const step = parseInt(slot.dataset.step);
@@ -271,6 +280,28 @@ export const CircuitEditor = (() => {
         slot.addEventListener("dblclick", onDblClick);
       });
 
+      // Gate Action Buttons (Edit Parameter & Toggle Control)
+      gridContainer.querySelectorAll(".edit-param-btn").forEach((btn) => {
+        btn.addEventListener("dblclick", (e) => e.stopPropagation());
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const gateEl = btn.closest(".ql-placed-gate");
+          if (!gateEl) {
+            return;
+          }
+          const step = parseInt(gateEl.dataset.step, 10);
+          const qubit = parseInt(gateEl.dataset.qubit, 10);
+          if (btn.classList.contains("toggle-control-btn")) {
+            if (onToggleControl) {
+              onToggleControl(step, qubit);
+            }
+          } else if (onEditParam) {
+            const anchorEl = gateEl.closest(".ql-drop-zone") || gateEl;
+            onEditParam(step, qubit, anchorEl);
+          }
+        });
+      });
+
       // Placed Gate Dragging
       gridContainer.querySelectorAll(".ql-placed-gate").forEach((gateEl) => {
         let ptrState = null;
@@ -280,7 +311,7 @@ export const CircuitEditor = (() => {
             return;
           } // left click only
           
-          // Don't drag if clicking the edit button icon
+          // Don't drag if clicking a gate action button
           if (e.target.closest(".edit-param-btn")) {
             return;
           }

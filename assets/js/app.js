@@ -51,6 +51,7 @@ export const App = (() => {
     injectIcon("icon-modal-tool", Icons.toolDefault);
     injectIcon("icon-modal-close", Icons.close);
     injectIcon("icon-ctx-edit", Icons.edit);
+    injectIcon("icon-ctx-toggle", Icons.toggleControl);
     injectIcon("icon-ctx-delete", Icons.trash);
 
     // Register routes

@@ -96,6 +96,65 @@ export const GateSymbolRenderer = (() => {
     return symbol.kind === "box-label";
   }
 
+  // Returns true if the cell renders as a toggleable quantum control dot (● / ○)
+  function isControlDotCell(cell, getGate) {
+    if (!cell || !cell.role) {
+      return false;
+    }
+    const gateDef = getGate(cell.gate);
+    if (!gateDef || gateDef.type !== "multi") {
+      return false;
+    }
+    return resolveGateSymbol(gateDef, cell.role).kind === "dot";
+  }
+
+  // Returns true if the cell at `qubit` is configured as an open (0-control) dot
+  function isOpenControlCell(cell, qubit) {
+    if (!Array.isArray(cell?.controlStates)) {
+      return false;
+    }
+    const idx = cell.roleIndex ?? cell.linkedQubits?.indexOf(qubit) ?? -1;
+    return idx >= 0 && cell.controlStates[idx] === 0;
+  }
+
+  // Toggles a control dot (1 ↔ 0) across linked cells in a step column
+  function toggleStepControlState(stepCells, qubit, getGate) {
+    const cell = stepCells?.[qubit];
+    if (
+      !cell ||
+      !Array.isArray(cell.linkedQubits) ||
+      !isControlDotCell(cell, getGate)
+    ) {
+      return null;
+    }
+    const idx = cell.linkedQubits.indexOf(qubit);
+    if (idx < 0) {
+      return null;
+    }
+
+    const next = cell.controlStates
+      ? [...cell.controlStates]
+      : new Array(cell.linkedQubits.length).fill(1);
+    const nextVal = next[idx] === 0 ? 1 : 0;
+    next[idx] = nextVal;
+    const hasOpen = next.some((s) => s === 0);
+
+    for (const lq of cell.linkedQubits) {
+      const linked = stepCells[lq];
+      if (!linked) {
+        continue;
+      }
+      if (hasOpen) {
+        stepCells[lq] = { ...linked, controlStates: [...next] };
+      } else {
+        const { controlStates: _removed, ...rest } = linked;
+        stepCells[lq] = rest;
+      }
+    }
+
+    return nextVal;
+  }
+
   return {
     MINI_ROW_PITCH,
     CONNECTOR_BASE_OFFSET,
@@ -103,5 +162,8 @@ export const GateSymbolRenderer = (() => {
     resolveGateSymbol,
     computeConnectorSpan,
     isBoxTargetCell,
+    isControlDotCell,
+    isOpenControlCell,
+    toggleStepControlState,
   };
 })();

@@ -201,11 +201,60 @@ export function exportQiskit(circuitData) {
       continue;
     }
 
+    const hasOpenControl =
+      Array.isArray(op.controlStates) && op.controlStates.some((s) => s === 0);
+
     // MCX — special list-argument syntax
     if (gate === "MCX") {
       const controls = op.qubits.slice(0, -1);
       const target = op.qubits[op.qubits.length - 1];
+      const zeroControls = hasOpenControl
+        ? controls.filter((_, i) => op.controlStates[i] === 0)
+        : [];
+      for (const c of zeroControls) {
+        lines.push(`qc.x(${c})`);
+      }
       lines.push(`qc.mcx([${controls.join(", ")}], ${target})`);
+      for (const c of zeroControls) {
+        lines.push(`qc.x(${c})`);
+      }
+      continue;
+    }
+
+    // Controlled gates with 0-controls (open dots)
+    if (hasOpenControl && gateInfo && gateInfo.qiskit) {
+      const activeParam = op.rawParam != null ? op.rawParam : op.param;
+      if (gate === "CZ") {
+        const [q0, q1] = op.qubits;
+        const [s0, s1] = op.controlStates;
+        if (s0 === 0 && s1 === 0) {
+          lines.push(`qc.x(${q0})`);
+          lines.push(`qc.x(${q1})`);
+          lines.push(`qc.cz(${q0}, ${q1})`);
+          lines.push(`qc.x(${q0})`);
+          lines.push(`qc.x(${q1})`);
+        } else if (s0 === 0) {
+          lines.push(`qc.cz(${q0}, ${q1}, ctrl_state=0)`);
+        } else {
+          lines.push(`qc.cz(${q1}, ${q0}, ctrl_state=0)`);
+        }
+        continue;
+      }
+      if (gate === "Toffoli") {
+        // Qiskit ctrl_state bitstrings are little-endian: rightmost bit = first control
+        const ctrlState = `${op.controlStates[1]}${op.controlStates[0]}`;
+        const qargs = op.qubits.join(", ");
+        lines.push(`qc.ccx(${qargs}, ctrl_state="${ctrlState}")`);
+        continue;
+      }
+      if (gateInfo.param) {
+        const angle = formatPythonAngle(activeParam);
+        const qargs = op.qubits.join(", ");
+        lines.push(`qc.${gateInfo.qiskit}(${angle}, ${qargs}, ctrl_state=0)`);
+      } else {
+        const qargs = op.qubits.join(", ");
+        lines.push(`qc.${gateInfo.qiskit}(${qargs}, ctrl_state=0)`);
+      }
       continue;
     }
 

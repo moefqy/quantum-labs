@@ -245,46 +245,9 @@
   white-space: nowrap !important;
 }
 
-/* Edit Parameter Button */
-.edit-param-btn {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 20px;
-  height: 20px;
-  background: var(--carbon);
-  border: 1px solid var(--wire-light);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--chalk);
-  opacity: 0;
-  transform: scale(0.8);
-  transition: all 0.2s var(--ease-out);
-  z-index: 5;
-  cursor: pointer;
-  box-shadow: var(--shadow-sm);
-}
-
-/* Edit Param Btn */
-.edit-param-btn svg {
-  width: 12px;
-  height: 12px;
-}
-
-/* Placed Gate */
-.placed-gate:hover .edit-param-btn,
-.placed-gate.selected .edit-param-btn {
-  opacity: 1;
-  transform: scale(1);
-}
-
-/* Edit Param Btn */
-.edit-param-btn:hover {
-  background: var(--ember-fill);
-  color: var(--on-accent);
-  border-color: var(--ember);
+/* Hide gate action buttons during PNG export */
+.circuit-board.is-exporting .edit-param-btn {
+  display: none;
 }
 
 /* Placed Gate */
@@ -321,6 +284,12 @@
   border: none;
   border-radius: 50%;
   transform: translate(-50%, -50%);
+}
+
+/* Control Dot (0-control) */
+.control-dot.open {
+  background: var(--obsidian);
+  border: 2px solid var(--bone);
 }
 
 /* Target symbol for CNOT */
@@ -405,6 +374,10 @@
 /* Placed Gate */
 .placed-gate.selected .control-dot {
   background: var(--flame);
+}
+.placed-gate.selected .control-dot.open {
+  background: var(--obsidian);
+  border-color: var(--flame);
 }
 .placed-gate.selected .target-symbol {
   border-color: var(--flame);
@@ -1303,6 +1276,9 @@
   height: 1px;
   margin: var(--sp-1) 0;
   background: var(--wire);
+}
+.context-menu-divider.hidden {
+  display: none;
 }
 
 

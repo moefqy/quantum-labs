@@ -5,6 +5,29 @@
 export const CircuitSerializer = (() => {
   "use strict";
 
+  // Encode wire indices with a "~" prefix on 0-controlled (open dot) positions
+  function encodeTargetTokens(qubits, controlStates) {
+    return qubits
+      .map((qIdx, i) => (controlStates?.[i] === 0 ? `~${qIdx}` : `${qIdx}`))
+      .join(",");
+  }
+
+  // Decode wire indices and optional "~" open-control flags
+  function decodeTargetTokens(rawStr) {
+    const qubits = [];
+    const controlStates = [];
+    let hasOpen = false;
+    for (const tok of rawStr.split(",")) {
+      const isOpen = tok.startsWith("~");
+      qubits.push(parseInt(isOpen ? tok.slice(1) : tok, 10));
+      controlStates.push(isOpen ? 0 : 1);
+      if (isOpen) {
+        hasOpen = true;
+      }
+    }
+    return { qubits, controlStates: hasOpen ? controlStates : null };
+  }
+
   // Encode
   // Reads the live model and UI state, returns a URLSearchParams string.
   // @param model  — the CircuitModel object
@@ -35,7 +58,7 @@ export const CircuitSerializer = (() => {
 
         const type = cell.gate;
         const targets = cell.linkedQubits
-          ? cell.linkedQubits.join(",")
+          ? encodeTargetTokens(cell.linkedQubits, cell.controlStates)
           : `${wire}`;
         const param = cell.param ? encodeURIComponent(cell.param) : "";
 
@@ -114,7 +137,7 @@ export const CircuitSerializer = (() => {
         }
 
         const step = parseInt(parts[0], 10);
-        const targets = parts[1].split(",").map((n) => parseInt(n, 10));
+        const { qubits: targets, controlStates } = decodeTargetTokens(parts[1]);
         const type = parts[2];
         if (
           isNaN(step) || step < 0 || step >= steps ||
@@ -137,7 +160,7 @@ export const CircuitSerializer = (() => {
         if (targets.length === 1) {
           model.placeGate(step, targets[0], type, param);
         } else {
-          model.placeMultiGate(step, targets, type);
+          model.placeMultiGate(step, targets, type, true, controlStates);
           // If a param was serialized for this gate, apply it to the first qubit
           if (param) {
             model.updateParam(step, targets[0], param);
@@ -171,7 +194,7 @@ export const CircuitSerializer = (() => {
             continue;
           }
           const p = cell.param ? encodeURIComponent(cell.param) : "";
-          const targetStr = cell.linkedQubits.join(",");
+          const targetStr = encodeTargetTokens(cell.linkedQubits, cell.controlStates);
           ops.push(`${s}:${targetStr}:${cell.gate}:${p}`);
         }
       }
@@ -190,9 +213,11 @@ export const CircuitSerializer = (() => {
         maxStep = s;
       }
       const paramStr = parts.slice(3).join(":");
+      const { qubits, controlStates } = decodeTargetTokens(parts[1]);
       return {
         step: s,
-        qubits: parts[1].split(",").map(n => parseInt(n, 10)),
+        qubits,
+        controlStates,
         gate: parts[2],
         param: paramStr ? decodeURIComponent(paramStr) : undefined
       };
@@ -225,12 +250,16 @@ export const CircuitSerializer = (() => {
               : i === op.qubits.length - 1
                 ? "target"
                 : "control";
-          stepsData[op.step][op.qubits[i]] = {
+          const slotCell = {
             gate: op.gate,
             role,
             linkedQubits: [...op.qubits],
             param: op.param,
           };
+          if (op.controlStates) {
+            slotCell.controlStates = [...op.controlStates];
+          }
+          stepsData[op.step][op.qubits[i]] = slotCell;
         }
       }
     }

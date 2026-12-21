@@ -64,12 +64,22 @@ export function exportCirq(circuitData) {
       continue;
     }
 
+    const hasOpenControl =
+      Array.isArray(op.controlStates) && op.controlStates.some((s) => s === 0);
+
     // MCX — multi-controlled X
     if (gate === "MCX") {
       const controls = op.qubits.slice(0, -1);
       const numControls = controls.length;
       const qargs = op.qubits.map((q) => `qubits[${q}]`).join(", ");
-      lines.push(`circuit.append(cirq.X.controlled(num_controls=${numControls})(${qargs}))`);
+      if (hasOpenControl) {
+        const controlValues = op.controlStates.slice(0, -1).join(", ");
+        lines.push(
+          `circuit.append(cirq.X.controlled(num_controls=${numControls}, control_values=[${controlValues}])(${qargs}))`,
+        );
+      } else {
+        lines.push(`circuit.append(cirq.X.controlled(num_controls=${numControls})(${qargs}))`);
+      }
       continue;
     }
 
@@ -90,6 +100,58 @@ export function exportCirq(circuitData) {
     // Filter to quantum-only qubits for Cirq args
     const quantumQubits = op.qubits.filter((q) => q < numQubits);
     const qargs = quantumQubits.map((q) => `qubits[${q}]`).join(", ");
+
+    // Controlled gates with 0-controls (open dots)
+    if (hasOpenControl) {
+      if (gate === "CNOT") {
+        lines.push(`circuit.append(cirq.X.controlled(control_values=[0])(${qargs}))`);
+        continue;
+      }
+      if (gate === "CY") {
+        lines.push(`circuit.append(cirq.Y.controlled(control_values=[0])(${qargs}))`);
+        continue;
+      }
+      if (gate === "CSWAP") {
+        lines.push(`circuit.append(cirq.SWAP.controlled(control_values=[0])(${qargs}))`);
+        continue;
+      }
+      if (gate === "Toffoli") {
+        const controlValues = op.controlStates.slice(0, 2).join(", ");
+        lines.push(
+          `circuit.append(cirq.X.controlled(num_controls=2, control_values=[${controlValues}])(${qargs}))`,
+        );
+        continue;
+      }
+      if (gate === "CZ") {
+        const [q0, q1] = quantumQubits;
+        const [s0, s1] = op.controlStates;
+        if (s0 === 0 && s1 === 0) {
+          lines.push(`circuit.append(cirq.X(qubits[${q0}]))`);
+          lines.push(`circuit.append(cirq.X(qubits[${q1}]))`);
+          lines.push(`circuit.append(cirq.CZ(qubits[${q0}], qubits[${q1}]))`);
+          lines.push(`circuit.append(cirq.X(qubits[${q0}]))`);
+          lines.push(`circuit.append(cirq.X(qubits[${q1}]))`);
+        } else if (s0 === 0) {
+          lines.push(
+            `circuit.append(cirq.Z.controlled(control_values=[0])(qubits[${q0}], qubits[${q1}]))`,
+          );
+        } else {
+          lines.push(
+            `circuit.append(cirq.Z.controlled(control_values=[0])(qubits[${q1}], qubits[${q0}]))`,
+          );
+        }
+        continue;
+      }
+      if (gate === "CP") {
+        const activeParam = op.rawParam != null ? op.rawParam : op.param;
+        const angle = formatPythonAngle(activeParam);
+        const c = quantumQubits[0];
+        lines.push(`circuit.append(cirq.X(qubits[${c}]))`);
+        lines.push(`circuit.append(cirq.cphase(${angle})(${qargs}))`);
+        lines.push(`circuit.append(cirq.X(qubits[${c}]))`);
+        continue;
+      }
+    }
 
     if (gateInfo && gateInfo.cirq) {
       if (gateInfo.param) {

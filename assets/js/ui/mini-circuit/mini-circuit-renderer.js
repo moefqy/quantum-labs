@@ -119,9 +119,12 @@ export const MiniCircuitRenderer = (() => {
           const symbol = GateSymbolRenderer.resolveGateSymbol(gateDef, cell.role);
 
           switch (symbol.kind) {
-            case "dot":
-              html += "<div class=\"et-ctrl-dot\"></div>";
+            case "dot": {
+              const isOpen = GateSymbolRenderer.isOpenControlCell(cell, q);
+              html += `<div class="et-ctrl-dot${isOpen ? " open" : ""}"></div>`;
+              html += `<div class="edit-param-btn toggle-control-btn" title="${isOpen ? "Switch to 1-Control" : "Switch to 0-Control"}">${Icons.toggleControl}</div>`;
               break;
+            }
             case "swap":
               html += "<div class=\"et-swap-x\"></div>";
               break;

@@ -7,6 +7,7 @@ import { EntanglementMath } from "./entanglement-math.js";
 import { EntanglementModal } from "./entanglement-modal.js";
 import { EventBus } from "../../core/event-bus.js";
 import { GateMath } from "../../core/math-renderer.js";
+import { GateSymbolRenderer } from "../../core/gate-symbol-renderer.js";
 import { EngineProxy } from "../../core/engine-proxy.js";
 import { QuantumGates } from "../../core/quantum-gates.js";
 import { UI } from "../../ui/ui-helpers.js";
@@ -567,17 +568,22 @@ class EntanglementTracker extends UIComponent {
             };
           } else {
             const [controlQ, targetQ] = newQubits;
+            const controlStates = gateData.controlStates
+              ? { controlStates: [...gateData.controlStates] }
+              : {};
             newSteps[newStep][controlQ] = {
               gate: gateData.gate,
               role: "control",
               linkedQubits: [...newQubits],
               ...(gateData.param != null ? { param: gateData.param } : {}),
+              ...controlStates,
             };
             newSteps[newStep][targetQ] = {
               gate: gateData.gate,
               role: "target",
               linkedQubits: [...newQubits],
               ...(gateData.param != null ? { param: gateData.param } : {}),
+              ...controlStates,
             };
           }
 
@@ -639,6 +645,25 @@ class EntanglementTracker extends UIComponent {
         },
         onDelete: (step, qubit) => {
           this.clearCell(step, qubit);
+        },
+        onEditParam: (step, qubit, cellEl) => {
+          const slot = this.state.steps[step]?.[qubit];
+          if (slot) {
+            this.showParamPopover(step, qubit, slot.gate, cellEl, false);
+          }
+        },
+        onToggleControl: (step, qubit) => {
+          const nextSteps = this.state.steps.map((s) => [...s]);
+          if (
+            GateSymbolRenderer.toggleStepControlState(
+              nextSteps[step],
+              qubit,
+              QuantumGates.get,
+            ) !== null
+          ) {
+            this.setState({ steps: nextSteps });
+            this.runSimulation();
+          }
         },
         onPendingChange: (pending) => {
           this.etPending = pending;
@@ -758,6 +783,9 @@ class EntanglementTracker extends UIComponent {
             gate: cell.gate,
             qubits: [...cell.linkedQubits],
             ...(cell.param != null ? { param: cell.param } : {}),
+            ...(cell.controlStates
+              ? { controlStates: [...cell.controlStates] }
+              : {}),
           });
         }
       }
@@ -894,24 +922,6 @@ class EntanglementTracker extends UIComponent {
       },
       this.editor,
     );
-
-    // Bind edit-parameter pencil buttons on parametric rotation gates
-    el.querySelectorAll(".edit-param-btn").forEach((btn) => {
-      btn.addEventListener("dblclick", (e) => e.stopPropagation());
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const cellEl = btn.closest(".et-cell");
-        if (!cellEl) {
-          return;
-        }
-        const step = parseInt(cellEl.dataset.step, 10);
-        const qubit = parseInt(cellEl.dataset.qubit, 10);
-        const slot = this.state.steps[step]?.[qubit];
-        if (slot) {
-          this.showParamPopover(step, qubit, slot.gate, cellEl, false);
-        }
-      });
-    });
   }
 
   // Update Entanglement Web canvas (2-qubit direct + multipartite factor edges)
