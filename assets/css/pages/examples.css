@@ -219,6 +219,10 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+.example-control-dot.open {
+  background: var(--graphite);
+  border: 2px solid var(--bone);
+}
 
 /* Example Connector */
 .example-connector {

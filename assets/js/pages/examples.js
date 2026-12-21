@@ -137,16 +137,16 @@ export const ExamplesPage = (() => {
     },
     {
       name: "Grover Search",
-      url: "?qubits=6&cbits=5&steps=11&mode=shots&shots=1024&gates=0%3A5%3AX%3A%3B1%3A0%3AH%3A%3B1%3A1%3AH%3A%3B1%3A2%3AH%3A%3B1%3A3%3AH%3A%3B1%3A4%3AH%3A%3B1%3A5%3AH%3A%3B2%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B3%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B4%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B5%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B6%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B7%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B8%3A0%2C1%2C2%2C3%2C4%2C5%3AMCX%3A%3B9%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AH%253A%253B1%253A0%253AX%253A%253B1%253A1%253AX%253A%253B1%253A2%253AX%253A%253B1%253A3%253AX%253A%253B1%253A4%253AX%253A%253B2%253A4%253AH%253A%253B3%253A0%252C1%252C2%252C3%252C4%253AMCX%253A%253B4%253A4%253AH%253A%253B5%253A0%253AX%253A%253B5%253A1%253AX%253A%253B5%253A2%253AX%253A%253B5%253A3%253AX%253A%253B5%253A4%253AX%253A%253B6%253A0%253AH%253A%253B6%253A1%253AH%253A%253B6%253A2%253AH%253A%253B6%253A3%253AH%253A%253B6%253A4%253AH%253A%2522%257D%3B10%3A0%2C6%3AM%3A%3B10%3A1%2C7%3AM%3A%3B10%3A2%2C8%3AM%3A%3B10%3A3%2C9%3AM%3A%3B10%3A4%2C10%3AM%3A",
+      url: "?qubits=6&cbits=5&steps=11&mode=shots&shots=1024&gates=0%3A5%3AX%3A%3B1%3A0%3AH%3A%3B1%3A1%3AH%3A%3B1%3A2%3AH%3A%3B1%3A3%3AH%3A%3B1%3A4%3AH%3A%3B1%3A5%3AH%3A%3B2%3A0%2C%7E1%2C2%2C%7E3%2C4%2C5%3AMCX%3A%3B3%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AZ%253A%253B1%253A%7E0%252C%7E1%252C%7E2%252C%7E3%252C4%253AMCX%253A%253B2%253A0%253AH%253A%253B2%253A1%253AH%253A%253B2%253A2%253AH%253A%253B2%253A3%253AH%253A%253B2%253A4%253AZ%253A%2522%257D%3B4%3A0%2C%7E1%2C2%2C%7E3%2C4%2C5%3AMCX%3A%3B5%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AZ%253A%253B1%253A%7E0%252C%7E1%252C%7E2%252C%7E3%252C4%253AMCX%253A%253B2%253A0%253AH%253A%253B2%253A1%253AH%253A%253B2%253A2%253AH%253A%253B2%253A3%253AH%253A%253B2%253A4%253AZ%253A%2522%257D%3B6%3A0%2C%7E1%2C2%2C%7E3%2C4%2C5%3AMCX%3A%3B7%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AZ%253A%253B1%253A%7E0%252C%7E1%252C%7E2%252C%7E3%252C4%253AMCX%253A%253B2%253A0%253AH%253A%253B2%253A1%253AH%253A%253B2%253A2%253AH%253A%253B2%253A3%253AH%253A%253B2%253A4%253AZ%253A%2522%257D%3B8%3A0%2C%7E1%2C2%2C%7E3%2C4%2C5%3AMCX%3A%3B9%3A0%2C1%2C2%2C3%2C4%3Af%28x%29%3A%257B%2522name%2522%253A%2522Diffuser%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B0%253A2%253AH%253A%253B0%253A3%253AH%253A%253B0%253A4%253AZ%253A%253B1%253A%7E0%252C%7E1%252C%7E2%252C%7E3%252C4%253AMCX%253A%253B2%253A0%253AH%253A%253B2%253A1%253AH%253A%253B2%253A2%253AH%253A%253B2%253A3%253AH%253A%253B2%253A4%253AZ%253A%2522%257D%3B10%3A0%2C6%3AM%3A%3B10%3A1%2C7%3AM%3A%3B10%3A2%2C8%3AM%3A%3B10%3A3%2C9%3AM%3A%3B10%3A4%2C10%3AM%3A",
       desc: () =>
-        `A 5-qubit Grover's Search algorithm with 1 ancilla running 4 optimal iterations. The Oracle is tuned to find the state ${GateMath.toHTML("|11111\\rangle")} out of 32 possible combinations.`,
+        `A 5-qubit Grover's Search algorithm with 1 ancilla running 4 optimal iterations. The Oracle uses anti-controls to mark ${GateMath.toHTML("|10101\\rangle")} out of 32 possible combinations.`,
       tip: () =>
-        "Run this in <strong>Shots</strong> mode to observe the ~99.9% probability spike for the target state, and click \"Edit\" on any Diffuser subcircuit to see inside!",
+        `Run in <strong>Shots</strong> mode to observe ${GateMath.toHTML("10101")} spike to ~99.9%, flip any Oracle control dot to search for another target, or click "Edit" on a Diffuser to see inside!`,
       qubits: 6,
       preview: [
-        ["", "H", "●", "H", "X", "", "●", "", "X", "H", "M"],
-        ["", "H", "●", "H", "X", "H", "CX", "H", "X", "H", "M"],
-        ["X", "H", "CX", "", "", "", "", "", "", "", ""],
+        ["", "H", "●", "H", "○", "H", "M"],
+        ["", "H", "○", "Z", "CX", "Z", "M"],
+        ["X", "H", "CX", "", "", "", ""],
       ],
       tags: ["Search Algorithm", "6 Qubits"],
     },
@@ -179,6 +179,51 @@ export const ExamplesPage = (() => {
         ["X", "CP", "CP", "", "", "", "", ""],
       ],
       tags: ["Algorithm", "4 Qubits"],
+    },
+    {
+      name: "Shor's Algorithm",
+      url: "?qubits=7&cbits=3&steps=5&mode=shots&shots=1024&gates=0%3A0%3AH%3A%3B0%3A1%3AH%3A%3B0%3A2%3AH%3A%3B0%3A6%3AX%3A%3B1%3A2%2C3%2C4%2C5%2C6%3Af%28x%29%3A%257B%2522name%2522%253A%2522%25C3%25972%2520mod%252015%2522%252C%2522steps%2522%253A%25220%253A0%252C1%252C2%253ACSWAP%253A%253B1%253A0%252C2%252C3%253ACSWAP%253A%253B2%253A0%252C3%252C4%253ACSWAP%253A%2522%257D%3B2%3A1%2C2%2C3%2C4%2C5%2C6%3Af%28x%29%3A%257B%2522name%2522%253A%2522%25C3%25974%2520mod%252015%2522%252C%2522steps%2522%253A%25220%253A0%252C2%252C4%253ACSWAP%253A%253B1%253A0%252C3%252C5%253ACSWAP%253A%2522%257D%3B3%3A0%2C1%2C2%3Af%28x%29%3A%257B%2522name%2522%253A%2522QFT%25E2%2580%25A0%2522%252C%2522steps%2522%253A%25220%253A0%252C2%253ASWAP%253A%253B1%253A2%253AH%253A%253B2%253A2%252C1%253ACP%253A-%25CF%2580%252F2%253B3%253A1%253AH%253A%253B4%253A2%252C0%253ACP%253A-%25CF%2580%252F4%253B5%253A1%252C0%253ACP%253A-%25CF%2580%252F2%253B6%253A0%253AH%253A%2522%257D%3B4%3A0%2C7%3AM%3A%3B4%3A1%2C8%3AM%3A%3B4%3A2%2C9%3AM%3A",
+      desc: () =>
+        `Factors the RSA-style composite key 15 into its secret primes 3 and 5. Instead of guessing divisors, it uses controlled modular multiplication and an inverse QFT to detect the repeating period of ${GateMath.toHTML("2^x \\bmod 15")}.`,
+      tip: () =>
+        "Run this in <strong>Shots</strong> mode to observe the four evenly spaced period peaks, and click \"Edit\" on the subcircuits to see inside the modular multipliers!",
+      qubits: 7,
+      preview: [
+        ["H", "", "●", "●", "H", "M"],
+        ["H", "●", "", "CP", "", "M"],
+        ["X", "SWAP", "SWAP", "", "", ""],
+      ],
+      tags: ["Cryptography", "7 Qubits"],
+    },
+    {
+      name: "HHL Linear System Solver",
+      url: "?qubits=4&cbits=0&steps=4&mode=exact&shots=0&gates=0%3A3%3AX%3A%3B1%3A1%2C2%2C3%3Af%28x%29%3A%257B%2522name%2522%253A%2522QPE%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B0%253A1%253AH%253A%253B1%253A1%253AS%253A%253B1%253A2%253AH%253A%253B2%253A1%252C2%253ACP%253A%25CF%2580%252F2%253B3%253A2%253AH%253A%253B4%253A0%253AZ%253A%253B5%253A0%252C2%253ACNOT%253A%253B6%253A0%252C1%253ASWAP%253A%253B7%253A1%253AH%253A%253B8%253A1%252C0%253ACP%253A-%25CF%2580%252F2%253B9%253A0%253AH%253A%2522%257D%3B2%3A0%2C1%2C2%3Af%28x%29%3A%257B%2522name%2522%253A%25221%252F%25CE%25BB%2522%252C%2522steps%2522%253A%25220%253A%7E1%252C2%252C0%253AToffoli%253A%253B1%253A0%253ARy%253A%25CF%2580%252F6%253B2%253A1%252C%7E2%252C0%253AToffoli%253A%253B3%253A0%253ARy%253A-%25CF%2580%252F6%253B4%253A1%252C%7E2%252C0%253AToffoli%253A%2522%257D%3B3%3A1%2C2%2C3%3Af%28x%29%3A%257B%2522name%2522%253A%2522QPE%25E2%2580%25A0%2522%252C%2522steps%2522%253A%25220%253A0%253AH%253A%253B1%253A1%252C0%253ACP%253A%25CF%2580%252F2%253B2%253A1%253AH%253A%253B3%253A0%252C1%253ASWAP%253A%253B4%253A0%252C2%253ACNOT%253A%253B5%253A0%253AZ%253A%253B6%253A2%253AH%253A%253B7%253A1%252C2%253ACP%253A-%25CF%2580%252F2%253B8%253A1%253ASdg%253A%253B8%253A2%253AH%253A%253B9%253A0%253AH%253A%253B9%253A1%253AH%253A%2522%257D",
+      desc: () =>
+        `Solves a 2×2 linear system ${GateMath.toHTML("A\\vec{x} = \\vec{b}")} by estimating the matrix eigenvalues with QPE, inverting them onto an ancilla via ${GateMath.toHTML("1/\\lambda")}, and uncomputing the clock register.`,
+      tip: () =>
+        `Open the <strong>State Vector</strong> tab and click <strong>Hide zeros</strong> to read the solution in ${GateMath.toHTML("|1000\\rangle")} and ${GateMath.toHTML("|1001\\rangle")}, or delete ${GateMath.toHTML("\\mathbf{X}")} on ${GateMath.toHTML("q_3")} to flip ${GateMath.toHTML("\\vec{b}")}!`,
+      qubits: 4,
+      preview: [
+        ["", "", "CX", "Ry", "CX", ""],
+        ["H", "●", "○", "", "●", "H"],
+        ["H", "CP", "●", "", "○", "H"],
+      ],
+      tags: ["Linear Algebra", "4 Qubits"],
+    },
+    {
+      name: "Quantum Lookup Table (QROM)",
+      url: "?qubits=5&cbits=0&steps=6&mode=exact&shots=0&gates=0%3A0%3AH%3A%3B0%3A1%3AH%3A%3B1%3A%7E0%2C%7E1%2C4%3AToffoli%3A%3B2%3A%7E0%2C1%2C3%3AToffoli%3A%3B3%3A0%2C%7E1%2C3%3AToffoli%3A%3B4%3A0%2C%7E1%2C4%3AToffoli%3A%3B5%3A0%2C1%2C2%3AToffoli%3A",
+      desc: () =>
+        "A 4-entry Quantum Read-Only Memory (QROM) storing the values 1, 2, 3, and 4 at addresses 00–11. Uses anti-controls and standard controls to load all four memory slots simultaneously in superposition.",
+      tip: () =>
+        `Click <strong>Hide zeros</strong> to view all four stored address–data pairs at once, or replace the ${GateMath.toHTML("\\mathcal{H}")} gates with ${GateMath.toHTML("\\mathbf{X}")} to read a single memory address!`,
+      qubits: 5,
+      preview: [
+        ["H", "○", "○", "●", "●"],
+        ["H", "○", "●", "○", "●"],
+        ["", "CX", "CX", "CX", "CX"],
+      ],
+      tags: ["Memory", "5 Qubits"],
     },
     {
       name: "Variational Ansatz (VQE)",
@@ -238,6 +283,21 @@ export const ExamplesPage = (() => {
         ["", "", "", "", "", "CX", "", ""],
       ],
       tags: ["Entanglement", "3 Qubits"],
+    },
+    {
+      name: "Amplitude Encoding",
+      url: "?qubits=3&cbits=0&steps=3&mode=exact&shots=0&gates=0%3A0%3AH%3A%3B1%3A0%2C1%3Af%28x%29%3A%257B%2522name%2522%253A%2522Level%25201%2522%252C%2522steps%2522%253A%25220%253A1%253ARy%253A0.9912%253B1%253A%7E0%252C1%253ACNOT%253A%253B2%253A1%253ARy%253A-0.9912%253B3%253A%7E0%252C1%253ACNOT%253A%253B4%253A1%253ARy%253A0.5796%253B5%253A0%252C1%253ACNOT%253A%253B6%253A1%253ARy%253A-0.5796%253B7%253A0%252C1%253ACNOT%253A%2522%257D%3B2%3A0%2C1%2C2%3Af%28x%29%3A%257B%2522name%2522%253A%2522Level%25202%2522%252C%2522steps%2522%253A%25220%253A2%253ARy%253A0.9553%253B1%253A%7E0%252C%7E1%252C2%253AToffoli%253A%253B2%253A2%253ARy%253A-0.9553%253B3%253A%7E0%252C%7E1%252C2%253AToffoli%253A%253B4%253A2%253ARy%253A0.8571%253B5%253A%7E0%252C1%252C2%253AToffoli%253A%253B6%253A2%253ARy%253A-0.8571%253B7%253A%7E0%252C1%252C2%253AToffoli%253A%253B8%253A2%253ARy%253A0.7137%253B9%253A0%252C%7E1%252C2%253AToffoli%253A%253B10%253A2%253ARy%253A-0.7137%253B11%253A0%252C%7E1%252C2%253AToffoli%253A%253B12%253A2%253ARy%253A0.6155%253B13%253A0%252C1%252C2%253AToffoli%253A%253B14%253A2%253ARy%253A-0.6155%253B15%253A0%252C1%252C2%253AToffoli%253A%2522%257D",
+      desc: () =>
+        `Loads an 8-point symmetric bell distribution directly into qubit amplitudes using uniformly controlled ${GateMath.toHTML("\\mathbf{R}_y(\\theta)")} rotations — the standard data-loading tree for quantum machine learning.`,
+      tip: () =>
+        "Run in <strong>Statevector</strong> mode to see the 5%–20% bell curve on the <strong>Probabilities</strong> tab, and click \"Edit\" on Level 1 or Level 2 to inspect the anti-control branches!",
+      qubits: 3,
+      preview: [
+        ["H", "", "○", "", "○", ""],
+        ["", "Ry", "CX", "", "●", ""],
+        ["", "", "", "Ry", "CX", "Ry"],
+      ],
+      tags: ["Machine Learning", "3 Qubits"],
     },
     {
       name: "Quantum Neural Network",
@@ -542,7 +602,7 @@ export const ExamplesPage = (() => {
 
                     // Vertical line logic for multi-qubit gates
                     let lineHtml = "";
-                    const multiGates = ["●", "CX", "CP", "SWAP"];
+                    const multiGates = ["●", "○", "CX", "CP", "SWAP"];
                     if (multiGates.includes(g)) {
                       let minRow = q;
                       let maxRow = q;
@@ -560,8 +620,8 @@ export const ExamplesPage = (() => {
                       }
                     }
 
-                    if (g === "●") {
-                      return `<div class="example-control-dot">${lineHtml}</div>`;
+                    if (g === "●" || g === "○") {
+                      return `<div class="example-control-dot${g === "○" ? " open" : ""}">${lineHtml}</div>`;
                     }
 
                     let gateTex = g;
