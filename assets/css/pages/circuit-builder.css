@@ -682,12 +682,16 @@
 .results-filter-container {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 6px;
   padding: var(--sp-2) var(--sp-3);
   background: var(--carbon);
   border-bottom: 1px solid var(--wire);
   flex-shrink: 0;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+.results-filter-container::-webkit-scrollbar {
+  display: none;
 }
 
 /* Filter Chip */
@@ -700,6 +704,7 @@
   border: 1px solid var(--wire);
   border-radius: 12px;
   transition: all var(--duration-fast);
+  flex-shrink: 0;
   cursor: pointer;
 }
 .filter-chip:hover {
@@ -710,6 +715,60 @@
   color: var(--ember);
   background: var(--ember-15);
   border-color: var(--ember);
+}
+
+/* Sv Format Group */
+.sv-format-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Sv Format Divider */
+.sv-format-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--wire);
+  flex-shrink: 0;
+}
+
+/* Sv Format Switch */
+.sv-format-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px;
+  background: var(--graphite);
+  border: 1px solid var(--wire);
+  border-radius: 999px;
+}
+
+/* Sv Format Btn */
+.sv-format-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--smoke);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  transition: all var(--duration-fast);
+  cursor: pointer;
+}
+.sv-format-btn:hover {
+  color: var(--chalk);
+}
+.sv-format-btn.active {
+  color: var(--ember);
+  background: var(--ember-15);
+  font-weight: 600;
 }
 
 /* Results Body */
@@ -775,6 +834,23 @@
   flex: 1;
   color: var(--chalk);
   text-align: right;
+  white-space: nowrap;
+}
+
+/* Sv Polar Phase */
+.sv-polar-phase {
+  color: var(--smoke);
+}
+.sv-row.sv-nonzero .sv-polar-phase {
+  color: var(--bone);
+}
+
+/* Sv Angle Icon */
+.sv-angle-icon {
+  display: inline-block;
+  width: 0.82em;
+  height: 0.82em;
+  vertical-align: -0.08em;
 }
 
 /* Sv Prob */

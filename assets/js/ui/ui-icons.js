@@ -38,6 +38,7 @@ export const Icons = {
   errorCircle: "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke-width=\"1.5\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"16\" x2=\"12.01\" y2=\"16\"/></svg>",
 
   // Symbols & Modules
+  phasorAngle: "<svg class=\"sv-angle-icon\" viewBox=\"0 0 12 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.5 2.2L2.2 9.8H10.2\"/></svg>",
   swap: "<svg viewBox=\"0 0 24 24\" width=\"100%\" height=\"100%\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M6 6l12 12M6 18L18 6\"/></svg>",
   toolDefault: "<svg viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/></svg>",
   moduleGrid: "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 7h3M11 7h11M2 17h20M17 7v13.5\"/><rect x=\"5\" y=\"4\" width=\"6\" height=\"6\" rx=\"1\"/><circle cx=\"17\" cy=\"7\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"17\" cy=\"17\" r=\"3.5\"/></svg>",

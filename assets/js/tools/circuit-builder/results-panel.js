@@ -13,9 +13,124 @@ export const ResultsPanel = (() => {
 
   let lastResult = null;
   let activeFilter = "all";
+  let activeProbFormat = "percent";
+  let activeAmplitudeFormat = "rect";
+  let activeBlochFormat = "cartesian";
   let busBound = false;
   let viewRotX = -0.4;
   let viewRotY = -2.15;
+
+  // Formats a probability value in percentage ("percent") or 0–1 decimal ("decimal") form.
+  function formatProbability(prob, format = "percent") {
+    const cleanProb = prob < 1e-9 ? 0 : Math.min(1, prob);
+    if (format === "decimal") {
+      return cleanProb.toFixed(3);
+    }
+    return `${(cleanProb * 100).toFixed(1)}%`;
+  }
+
+  // Formats Bloch spherical angles (θ in [0°, 180°], φ in [0°, 360°)) with pole/origin guards.
+  function formatBlochAngles(coords) {
+    if (!coords || coords.purity < 0.02) {
+      return {
+        defined: false,
+        detail: "Undefined (‖r‖ = 0)",
+        compact: "—°, —°",
+      };
+    }
+
+    const rawTheta = (coords.theta * 180) / Math.PI;
+    const theta1 = Math.max(0, Math.min(180, Math.round(rawTheta * 10) / 10));
+    const theta0 = Math.max(0, Math.min(180, Math.round(rawTheta)));
+
+    const xy = Math.hypot(coords.x, coords.y);
+    let phi1 = 0;
+    let phi0 = 0;
+    if (xy >= 1e-4) {
+      let rawPhi = ((coords.phi * 180) / Math.PI) % 360;
+      if (rawPhi < 0) {
+        rawPhi += 360;
+      }
+      phi1 = Math.round(rawPhi * 10) / 10;
+      if (phi1 >= 360) {
+        phi1 = 0;
+      }
+      phi0 = Math.round(rawPhi);
+      if (phi0 >= 360) {
+        phi0 = 0;
+      }
+    }
+
+    return {
+      defined: true,
+      detail: `(${theta1.toFixed(1)}°, ${phi1.toFixed(1)}°)`,
+      compact: `${theta0}°, ${phi0}°`,
+    };
+  }
+
+  // Returns the 2-way unit switch descriptor for the given exact-mode results tab.
+  function getTabSwitchConfig(tabName) {
+    if (tabName === "probabilities") {
+      return {
+        ariaLabel: "Probability format",
+        current: activeProbFormat,
+        options: [
+          { value: "percent", label: "%", title: "Percentage (0–100%)" },
+          { value: "decimal", label: "P", title: "Decimal Probability (0–1)" },
+        ],
+      };
+    }
+    if (tabName === "state-vector") {
+      return {
+        ariaLabel: "Amplitude format",
+        current: activeAmplitudeFormat,
+        options: [
+          { value: "rect", label: "i", title: "Rectangular (a + bi)" },
+          { value: "polar", label: "°", title: "Polar Degrees (r ∠ θ°)" },
+        ],
+      };
+    }
+    if (tabName === "bloch") {
+      return {
+        ariaLabel: "Bloch coordinate format",
+        current: activeBlochFormat,
+        options: [
+          { value: "cartesian", label: "r", title: "Bloch Vector (x, y, z)" },
+          { value: "angles", label: "°", title: "Spherical Angles (θ°, φ°)" },
+        ],
+      };
+    }
+    return null;
+  }
+
+  // Formats a complex amplitude (real, imag) in rectangular ("rect") or polar degree ("polar") form.
+  function formatAmplitude(real, imag, format = "rect") {
+    if (format === "polar") {
+      const mag = Math.hypot(real, imag);
+      const cleanMag = mag < 5e-4 ? 0 : mag;
+      const magStr = cleanMag.toFixed(3);
+      if (cleanMag === 0) {
+        return { mag: magStr, phase: "0.0°", text: `${magStr} ∠ 0.0°` };
+      }
+
+      const deg = (Math.atan2(imag, real) * 180) / Math.PI;
+      let rounded = Math.round(deg * 10) / 10;
+      if (Object.is(rounded, -0) || Math.abs(rounded) < 0.05) {
+        rounded = 0;
+      } else if (rounded <= -180) {
+        rounded = 180;
+      }
+      const phaseStr = `${rounded.toFixed(1)}°`;
+      return { mag: magStr, phase: phaseStr, text: `${magStr} ∠ ${phaseStr}` };
+    }
+
+    const cleanReal = Math.abs(real) < 5e-4 ? 0 : real;
+    const cleanImag = Math.abs(imag) < 5e-4 ? 0 : imag;
+    const realStr = cleanReal.toFixed(3);
+    const imagStr =
+      cleanImag >= 0 ? `+${cleanImag.toFixed(3)}i` : `${cleanImag.toFixed(3)}i`;
+    return { mag: null, phase: null, text: `${realStr} ${imagStr}` };
+  }
 
   // Binds click events to the result panel tabs (State Vector, Probabilities, Counts).
   function init() {
@@ -71,6 +186,8 @@ export const ResultsPanel = (() => {
       .querySelector(`.results-tab[data-tab="${tabName}"]`)
       ?.classList.add("active");
     document.getElementById(`pane-${tabName}`)?.classList.add("active");
+
+    syncTabSwitchUI(tabName);
 
     // Re-render content for the newly active tab.
     // Guard against stale cross-mode results (e.g. shots result has no .state).
@@ -148,7 +265,77 @@ export const ResultsPanel = (() => {
     }
   }
 
-  // Renders the qubit filter pills (All, q0, q1) for viewing reduced state representations.
+  // Applies the selected unit toggle option for the currently active exact-mode tab.
+  function setActiveTabFormat(tabName, formatValue) {
+    if (tabName === "probabilities") {
+      if ((formatValue !== "percent" && formatValue !== "decimal") || activeProbFormat === formatValue) {
+        return;
+      }
+      activeProbFormat = formatValue;
+      syncTabSwitchUI(tabName);
+      if (lastResult && lastResult.probabilities) {
+        renderProbabilities(lastResult);
+      }
+      return;
+    }
+
+    if (tabName === "state-vector") {
+      if ((formatValue !== "rect" && formatValue !== "polar") || activeAmplitudeFormat === formatValue) {
+        return;
+      }
+      activeAmplitudeFormat = formatValue;
+      syncTabSwitchUI(tabName);
+      if (lastResult && lastResult.state) {
+        renderStateVector(lastResult);
+      }
+      return;
+    }
+
+    if (tabName === "bloch") {
+      if ((formatValue !== "cartesian" && formatValue !== "angles") || activeBlochFormat === formatValue) {
+        return;
+      }
+      activeBlochFormat = formatValue;
+      syncTabSwitchUI(tabName);
+      if (lastResult && lastResult.state) {
+        renderBloch(lastResult);
+      }
+    }
+  }
+
+  // Updates the top-left micro-capsule buttons to match the active tab without shifting filter chips.
+  function syncTabSwitchUI(tabName) {
+    const formatGroup = document.getElementById("sv-format-group");
+    if (!formatGroup) {
+      return;
+    }
+    const cfg = getTabSwitchConfig(tabName);
+    if (!cfg) {
+      formatGroup.classList.add("hidden");
+      return;
+    }
+
+    formatGroup.classList.remove("hidden");
+    const switchEl = formatGroup.querySelector(".sv-format-switch");
+    if (!switchEl) {
+      return;
+    }
+    switchEl.setAttribute("aria-label", cfg.ariaLabel);
+    switchEl.innerHTML = cfg.options
+      .map(
+        (opt) =>
+          `<button type="button" class="sv-format-btn ${cfg.current === opt.value ? "active" : ""}" data-format="${opt.value}" title="${opt.title}">${opt.label}</button>`,
+      )
+      .join("");
+
+    switchEl.querySelectorAll(".sv-format-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setActiveTabFormat(tabName, btn.dataset.format);
+      });
+    });
+  }
+
+  // Renders the top-left unit switch and qubit filter pills (All, q0, q1).
   function renderFilterUI(numQubits) {
     if (activeFilter !== "all" && (activeFilter < 0 || activeFilter >= numQubits)) {
       activeFilter = "all";
@@ -159,11 +346,23 @@ export const ResultsPanel = (() => {
     }
     container.classList.remove("hidden");
 
-    let html = `<button class="filter-chip ${activeFilter === "all" ? "active" : ""}" data-filter="all">All</button>`;
+    const activeTab =
+      document.querySelector(".results-tab.active")?.dataset.tab || "probabilities";
+
+    let chipsHtml = `<button type="button" class="filter-chip ${activeFilter === "all" ? "active" : ""}" data-filter="all">All</button>`;
     for (let q = 0; q < numQubits; q++) {
-      html += `<button class="filter-chip ${activeFilter === q ? "active" : ""}" data-filter="${q}">q${q}</button>`;
+      chipsHtml += `<button type="button" class="filter-chip ${activeFilter === q ? "active" : ""}" data-filter="${q}">q${q}</button>`;
     }
-    container.innerHTML = html;
+
+    container.innerHTML = `
+      <div class="sv-format-group" id="sv-format-group">
+        <div class="sv-format-switch" role="group"></div>
+        <span class="sv-format-divider" aria-hidden="true"></span>
+      </div>
+      ${chipsHtml}
+    `;
+
+    syncTabSwitchUI(activeTab);
 
     container.querySelectorAll(".filter-chip").forEach((chip) => {
       chip.addEventListener("click", () => {
@@ -236,10 +435,12 @@ export const ResultsPanel = (() => {
 
       const ampEl = document.createElement("span");
       ampEl.className = "sv-amplitude";
-      const realStr = real.toFixed(3);
-      const imagStr =
-        imag >= 0 ? `+${imag.toFixed(3)}i` : `${imag.toFixed(3)}i`;
-      ampEl.textContent = `${realStr} ${imagStr}`;
+      const amp = formatAmplitude(real, imag, activeAmplitudeFormat);
+      if (activeAmplitudeFormat === "polar") {
+        ampEl.innerHTML = `${amp.mag} <span class="sv-polar-phase">${Icons.phasorAngle} ${amp.phase}</span>`;
+      } else {
+        ampEl.textContent = amp.text;
+      }
 
       row.appendChild(indexEl);
       row.appendChild(basisEl);
@@ -307,7 +508,7 @@ export const ResultsPanel = (() => {
 
       const probEl = document.createElement("span");
       probEl.className = "sv-prob";
-      probEl.textContent = `${(prob * 100).toFixed(1)}%`;
+      probEl.textContent = formatProbability(prob, activeProbFormat);
 
       row.appendChild(indexEl);
       row.appendChild(basisEl);
@@ -462,9 +663,13 @@ export const ResultsPanel = (() => {
 
         const meta = document.createElement("div");
         meta.className = "bloch-mini-meta";
+        const metaValue =
+          activeBlochFormat === "angles"
+            ? formatBlochAngles(coords).compact
+            : `‖r‖ ${coords.purity.toFixed(2)}`;
         meta.innerHTML = `
           <span class="bloch-mini-qubit">q${q}</span>
-          <span class="bloch-mini-len${status.isEntangled ? " is-entangled" : ""}">‖r‖ ${coords.purity.toFixed(2)}</span>
+          <span class="bloch-mini-len${status.isEntangled ? " is-entangled" : ""}">${metaValue}</span>
         `;
 
         item.appendChild(canvas);
@@ -501,15 +706,23 @@ export const ResultsPanel = (() => {
 
     const info = document.createElement("div");
     info.className = "bloch-info";
+    const coordRowHtml =
+      activeBlochFormat === "angles"
+        ? `
+      <div class="coord-row">
+        <span class="coord-label">Angles (θ, φ)</span>
+        <span class="coord-value">${formatBlochAngles(coords).detail}</span>
+      </div>`
+        : `
+      <div class="coord-row">
+        <span class="coord-label">Bloch (x, y, z)</span>
+        <span class="coord-value">(${formatCoord(coords.x)}, ${formatCoord(coords.y)}, ${formatCoord(coords.z)})</span>
+      </div>`;
     info.innerHTML = `
       <div class="coord-row">
         <span class="coord-label">State</span>
         <span class="coord-value${status.isEntangled ? " is-entangled" : ""}">${status.label}</span>
-      </div>
-      <div class="coord-row">
-        <span class="coord-label">Bloch (x, y, z)</span>
-        <span class="coord-value">(${formatCoord(coords.x)}, ${formatCoord(coords.y)}, ${formatCoord(coords.z)})</span>
-      </div>
+      </div>${coordRowHtml}
       <div class="coord-row">
         <span class="coord-label">Length ‖r‖</span>
         <span class="coord-value">${len.toFixed(3)}</span>
@@ -620,5 +833,8 @@ export const ResultsPanel = (() => {
     clear,
     setRunning,
     switchTab,
+    formatProbability,
+    formatAmplitude,
+    formatBlochAngles,
   };
 })();

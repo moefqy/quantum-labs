@@ -8,6 +8,7 @@ import { GateMath } from "../assets/js/core/math-renderer.js";
 import { GateSymbolRenderer } from "../assets/js/core/gate-symbol-renderer.js";
 import { CircuitModel } from "../assets/js/tools/circuit-builder/circuit-model.js";
 import { CircuitSerializer } from "../assets/js/tools/circuit-builder/circuit-serializer.js";
+import { ResultsPanel } from "../assets/js/tools/circuit-builder/results-panel.js";
 import { BlochMath } from "../assets/js/tools/bloch-explorer/bloch-math.js";
 import { StateAnalyzerMath } from "../assets/js/tools/state-analyzer/state-analyzer-math.js";
 import {
@@ -449,6 +450,53 @@ export function runEngineTests() {
     expect(GateMath.formatParamBadge("f(x)", JSON.stringify({ name: "Oracle<1>" }))).toBe("Oracle&lt;1&gt;");
     expect(GateMath.formatParamBadge("U_mat", "malformed{json")).toBe("U_mat");
     expect(GateMath.formatParamBadge("Rx", "π/4")).toBe("<span>\\pi/4</span>");
+  });
+
+  test("ResultsPanel.formatAmplitude formats rectangular and polar degree amplitudes cleanly", () => {
+    // Rectangular clean zero & signed components
+    expect(ResultsPanel.formatAmplitude(-1e-16, -1e-16, "rect").text).toBe("0.000 +0.000i");
+    expect(ResultsPanel.formatAmplitude(-0.5, 0, "rect").text).toBe("-0.500 +0.000i");
+    expect(ResultsPanel.formatAmplitude(0.5, -0.5, "rect").text).toBe("0.500 -0.500i");
+
+    // Polar landmarks: zero dust, 0°, 45°, ±90°, 180° (no leading + on positive angles), and arbitrary R*
+    expect(ResultsPanel.formatAmplitude(-1e-15, -2e-15, "polar").text).toBe("0.000 ∠ 0.0°");
+    expect(ResultsPanel.formatAmplitude(0.5, 0, "polar").text).toBe("0.500 ∠ 0.0°");
+    expect(ResultsPanel.formatAmplitude(-0.5, -1e-16, "polar").text).toBe("0.500 ∠ 180.0°");
+    expect(ResultsPanel.formatAmplitude(0.5, 0.5, "polar").text).toBe("0.707 ∠ 45.0°");
+    expect(ResultsPanel.formatAmplitude(0, SQRT2_INV, "polar").text).toBe("0.707 ∠ 90.0°");
+    expect(ResultsPanel.formatAmplitude(0, -SQRT2_INV, "polar").text).toBe("0.707 ∠ -90.0°");
+    expect(ResultsPanel.formatAmplitude(-0.5, -0.5, "polar").text).toBe("0.707 ∠ -135.0°");
+    expect(ResultsPanel.formatAmplitude(Math.cos(1.37), Math.sin(1.37), "polar").text).toBe("1.000 ∠ 78.5°");
+  });
+
+  test("ResultsPanel.formatProbability and formatBlochAngles support %/P and r/° tab switches", () => {
+    expect(ResultsPanel.formatProbability(0.5, "percent")).toBe("50.0%");
+    expect(ResultsPanel.formatProbability(0.5, "decimal")).toBe("0.500");
+    expect(ResultsPanel.formatProbability(0.125, "decimal")).toBe("0.125");
+    expect(ResultsPanel.formatProbability(-1e-16, "decimal")).toBe("0.000");
+
+    // Cardinal Bloch states: |0⟩, |1⟩ (pole φ clamped to 0°), |+i⟩, |-i⟩, and entangled origin
+    const ket0 = BlochMath.getBlochCoords({ real: [1, 0], imag: [0, 0], size: 2, numQubits: 1 }, 0);
+    expect(ResultsPanel.formatBlochAngles(ket0).detail).toBe("(0.0°, 0.0°)");
+    expect(ResultsPanel.formatBlochAngles(ket0).compact).toBe("0°, 0°");
+
+    const ket1 = BlochMath.getBlochCoords({ real: [0, 1], imag: [0, -1e-16], size: 2, numQubits: 1 }, 0);
+    expect(ResultsPanel.formatBlochAngles(ket1).detail).toBe("(180.0°, 0.0°)");
+
+    const ketMinusI = BlochMath.getBlochCoords(
+      { real: [SQRT2_INV, 0], imag: [0, -SQRT2_INV], size: 2, numQubits: 1 },
+      0,
+    );
+    expect(ResultsPanel.formatBlochAngles(ketMinusI).detail).toBe("(90.0°, 270.0°)");
+    expect(ResultsPanel.formatBlochAngles(ketMinusI).compact).toBe("90°, 270°");
+
+    const bell = BlochMath.getBlochCoords(
+      { real: [SQRT2_INV, 0, 0, SQRT2_INV], imag: [0, 0, 0, 0], size: 4, numQubits: 2 },
+      0,
+    );
+    expect(ResultsPanel.formatBlochAngles(bell).defined).toBe(false);
+    expect(ResultsPanel.formatBlochAngles(bell).detail).toBe("Undefined (‖r‖ = 0)");
+    expect(ResultsPanel.formatBlochAngles(bell).compact).toBe("—°, —°");
   });
 
   return suite.report();
