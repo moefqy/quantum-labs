@@ -663,7 +663,8 @@ class QLDPCSimulator extends UIComponent {
     const body = this.elements.syndromeBody;
     if (!code || !body) return;
 
-    const maxRows = this.state.showAllLut ? code.lut.length : Math.min(code.lut.length, 61);
+    const total = code.lut.length;
+    const maxRows = this.state.showAllLut ? total : Math.min(total, UI.MAX_VISIBLE_ROWS);
     let html = `<div class="qecc-list">`;
 
     for (let i = 0; i < maxRows; i++) {
@@ -693,19 +694,25 @@ class QLDPCSimulator extends UIComponent {
       `;
     }
     html += "</div>";
-    if (code.lut.length > 61) {
-      html += `
-        <div class="qldpc-tab-hint qldpc-expand-row">
-          <span>${this.state.showAllLut ? `Showing all ${code.lut.length} CSS errors` : `Showing ${maxRows} of ${code.lut.length} CSS errors`}</span>
-          <button type="button" class="qldpc-ghost-link" id="qldpc-lut-toggle">${this.state.showAllLut ? "Show fewer" : "Show all"}</button>
-        </div>`;
+    body.innerHTML = html;
+
+    if (total > UI.MAX_VISIBLE_ROWS) {
+      UI.appendExpandFooter(body, {
+        statusText: this.state.showAllLut
+          ? `Showing all ${total} CSS errors`
+          : `Showing ${maxRows} of ${total} CSS errors`,
+        actions: [
+          {
+            label: this.state.showAllLut ? "Show fewer" : "Show all",
+            onClick: () => {
+              this.state.showAllLut = !this.state.showAllLut;
+              this._renderSyndromeTab();
+            },
+          },
+        ],
+      });
     }
 
-    body.innerHTML = html;
-    body.querySelector("#qldpc-lut-toggle")?.addEventListener("click", () => {
-      this.state.showAllLut = !this.state.showAllLut;
-      this._renderSyndromeTab();
-    });
     body.querySelectorAll(".qldpc-lut-row").forEach((row) => {
       row.addEventListener("click", () => {
         const q = parseInt(row.dataset.qubit, 10);
@@ -726,7 +733,17 @@ class QLDPCSimulator extends UIComponent {
     const formatSparse = (sup, sym) =>
       sup.length > 0 ? GateMath.toHTML(sup.map((q) => `${sym}_{${q}}`).join("\\,")) : GateMath.toHTML("I");
 
-    const maxPerGroup = this.state.showAllGens ? Math.max(code.xSup.length, code.zSup.length) : 24;
+    const totalChecks = code.xSup.length + code.zSup.length;
+    const needsCap = totalChecks > UI.MAX_VISIBLE_ROWS;
+    const halfCap = UI.MAX_VISIBLE_ROWS >> 1;
+    let xLimit = code.xSup.length;
+    let zLimit = code.zSup.length;
+    if (needsCap && !this.state.showAllGens) {
+      xLimit = Math.min(code.xSup.length, halfCap);
+      zLimit = Math.min(code.zSup.length, UI.MAX_VISIBLE_ROWS - xLimit);
+      xLimit = Math.min(code.xSup.length, UI.MAX_VISIBLE_ROWS - zLimit);
+    }
+
     const vdotsHtml = GateMath.toHTML("\\vdots");
     const renderEllipsis = (hidden, label) => `
       <div class="qecc-list-row qldpc-ellipsis-row" title="+${hidden} more ${label} — click to show all">
@@ -737,7 +754,7 @@ class QLDPCSimulator extends UIComponent {
     `;
     let html = `<div class="qecc-list">`;
 
-    code.xSup.slice(0, maxPerGroup).forEach((sup, i) => {
+    code.xSup.slice(0, xLimit).forEach((sup, i) => {
       html += `
         <div class="qecc-list-row">
           <span class="qecc-list-idx">${i + 1}.</span>
@@ -746,12 +763,12 @@ class QLDPCSimulator extends UIComponent {
         </div>
       `;
     });
-    if (code.xSup.length > maxPerGroup) {
-      html += renderEllipsis(code.xSup.length - maxPerGroup, "X-checks");
+    if (code.xSup.length > xLimit) {
+      html += renderEllipsis(code.xSup.length - xLimit, "X-checks");
     }
 
     const zBase = code.xSup.length;
-    code.zSup.slice(0, maxPerGroup).forEach((sup, i) => {
+    code.zSup.slice(0, zLimit).forEach((sup, i) => {
       html += `
         <div class="qecc-list-row">
           <span class="qecc-list-idx">${zBase + i + 1}.</span>
@@ -760,8 +777,8 @@ class QLDPCSimulator extends UIComponent {
         </div>
       `;
     });
-    if (code.zSup.length > maxPerGroup) {
-      html += renderEllipsis(code.zSup.length - maxPerGroup, "Z-checks");
+    if (code.zSup.length > zLimit) {
+      html += renderEllipsis(code.zSup.length - zLimit, "Z-checks");
     }
 
     let logIdx = code.xSup.length + code.zSup.length + 1;
@@ -784,18 +801,25 @@ class QLDPCSimulator extends UIComponent {
     renderLogicalRows(code.zLogicals, "Z");
 
     html += "</div>";
-    if (code.xSup.length > 24 || code.zSup.length > 24) {
-      html += `
-        <div class="qldpc-tab-hint qldpc-expand-row">
-          <span>${this.state.showAllGens ? "Showing all stabilizer checks" : "Showing 24 checks per sector"}</span>
-          <button type="button" class="qldpc-ghost-link" id="qldpc-gen-toggle">${this.state.showAllGens ? "Show fewer" : "Show all"}</button>
-        </div>`;
-    }
     body.innerHTML = html;
-    body.querySelector("#qldpc-gen-toggle")?.addEventListener("click", () => {
-      this.state.showAllGens = !this.state.showAllGens;
-      this._renderGeneratorTab();
-    });
+
+    if (needsCap) {
+      UI.appendExpandFooter(body, {
+        statusText: this.state.showAllGens
+          ? `Showing all ${totalChecks} checks`
+          : `Showing ${xLimit + zLimit} of ${totalChecks} checks`,
+        actions: [
+          {
+            label: this.state.showAllGens ? "Show fewer" : "Show all",
+            onClick: () => {
+              this.state.showAllGens = !this.state.showAllGens;
+              this._renderGeneratorTab();
+            },
+          },
+        ],
+      });
+    }
+
     body.querySelectorAll(".qldpc-ellipsis-row").forEach((row) => {
       row.addEventListener("click", () => {
         this.state.showAllGens = true;

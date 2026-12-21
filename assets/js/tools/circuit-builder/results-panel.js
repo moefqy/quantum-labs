@@ -6,12 +6,11 @@ import { EntanglementMath } from "../entanglement-tracker/entanglement-math.js";
 import { BlochMath } from "../bloch-explorer/bloch-math.js";
 import { BlochSphere } from "../bloch-explorer/bloch-renderer.js";
 import { Icons } from "../../ui/ui-icons.js";
+import { UI } from "../../ui/ui-helpers.js";
 import { CircuitModel } from "./circuit-model.js";
 
 export const ResultsPanel = (() => {
   "use strict";
-
-  const MAX_VISIBLE_ROWS = 64;
 
   let lastResult = null;
   let activeFilter = "all";
@@ -29,7 +28,7 @@ export const ResultsPanel = (() => {
     const {
       hideZeros: shouldHideZeros = false,
       showAllRows: shouldShowAll = false,
-      maxRows = MAX_VISIBLE_ROWS,
+      maxRows = UI.MAX_VISIBLE_ROWS,
     } = options;
 
     const totalCount = items.length;
@@ -65,50 +64,27 @@ export const ResultsPanel = (() => {
       return;
     }
 
-    const footer = document.createElement("div");
-    footer.className = "sv-expand-row";
-
-    const label = document.createElement("span");
-    label.textContent = meta.statusText;
-    footer.appendChild(label);
-
-    const actions = document.createElement("div");
-    actions.className = "sv-expand-actions";
-
+    const actions = [];
     if (meta.hasZeros) {
-      const zeroBtn = document.createElement("button");
-      zeroBtn.type = "button";
-      zeroBtn.className = "sv-ghost-link";
-      zeroBtn.textContent = meta.activeHideZeros ? "Show zeros" : "Hide zeros";
-      zeroBtn.addEventListener("click", () => {
-        hideZeros = !hideZeros;
-        rerender();
+      actions.push({
+        label: meta.activeHideZeros ? "Show zeros" : "Hide zeros",
+        onClick: () => {
+          hideZeros = !hideZeros;
+          rerender();
+        },
       });
-      actions.appendChild(zeroBtn);
     }
-
-    if (meta.hasZeros && meta.needsCap) {
-      const sep = document.createElement("span");
-      sep.className = "sv-expand-sep";
-      sep.setAttribute("aria-hidden", "true");
-      sep.textContent = "·";
-      actions.appendChild(sep);
-    }
-
     if (meta.needsCap) {
-      const capBtn = document.createElement("button");
-      capBtn.type = "button";
-      capBtn.className = "sv-ghost-link";
-      capBtn.textContent = showAllRows ? "Show fewer" : "Show all";
-      capBtn.addEventListener("click", () => {
-        showAllRows = !showAllRows;
-        rerender();
+      actions.push({
+        label: showAllRows ? "Show fewer" : "Show all",
+        onClick: () => {
+          showAllRows = !showAllRows;
+          rerender();
+        },
       });
-      actions.appendChild(capBtn);
     }
 
-    footer.appendChild(actions);
-    container.appendChild(footer);
+    UI.appendExpandFooter(container, { statusText: meta.statusText, actions });
   }
 
   // Formats a probability value in percentage ("percent") or 0–1 decimal ("decimal") form.

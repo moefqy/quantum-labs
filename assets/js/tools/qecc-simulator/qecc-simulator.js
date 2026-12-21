@@ -22,6 +22,8 @@ class QECCSimulator extends UIComponent {
       inputFormat: "gf2",       // "gf2" | "gf4"
       analysisResult: null,     // last successful analysis output
       activeBlock: null,        // pipeline block currently highlighted
+      showAllLut: false,        // expand full single-error LUT on large codes
+      showAllGens: false,       // expand full stabilizer operator list on large codes
     };
     this.handleAnalyze = this.handleAnalyze.bind(this);
     this.handleBlockClick = this.handleBlockClick.bind(this);
@@ -519,6 +521,8 @@ class QECCSimulator extends UIComponent {
     });
     this._updateHzLock();
     this.state.analysisResult = null;
+    this.state.showAllLut = false;
+    this.state.showAllGens = false;
     this._clearResults();
   }
 
@@ -626,6 +630,8 @@ class QECCSimulator extends UIComponent {
     if (this.elements.hxInput) this.elements.hxInput.value = "";
     if (this.elements.hzInput) this.elements.hzInput.value = "";
     this.state.analysisResult = null;
+    this.state.showAllLut = false;
+    this.state.showAllGens = false;
     this._clearResults();
     this._clearError();
     window.history.replaceState({}, "", window.location.pathname);
@@ -747,6 +753,8 @@ class QECCSimulator extends UIComponent {
     const permHz = Hz.map((row) => sf.colPerm.map((c) => row[c]));
 
     // Store result and update UI
+    this.state.showAllLut = false;
+    this.state.showAllGens = false;
     this.state.analysisResult = { Hx, Hz, permHx, permHz, colPerm: sf.colPerm, isPermuted, n, k, r, r_sf: sf.r, s: sf.s, d, xSigns: sf.xSigns, zSigns: sf.zSigns, encoderCircuit, stabCircuit, lut, hasDegeneracy, canCorrect, xBar, zBar, xBarSt, zBarSt };
     this._renderResults();
     this._updateURL();
@@ -896,8 +904,12 @@ class QECCSimulator extends UIComponent {
     const body = this.elements.syndromeBody;
     if (!result || !body) return;
 
+    const total = result.lut.length;
+    const maxRows = this.state.showAllLut ? total : Math.min(total, UI.MAX_VISIBLE_ROWS);
     let html = `<div class="qecc-list">`;
-    result.lut.forEach((entry, idx) => {
+
+    for (let idx = 0; idx < maxRows; idx++) {
+      const entry = result.lut[idx];
       let statusCls = "qecc-status--non-degenerate";
       let statusText = "Non-degenerate";
       let statusTitle = "Unique syndrome — unambiguously correctable";
@@ -922,9 +934,26 @@ class QECCSimulator extends UIComponent {
           <span class="qecc-list-status ${statusCls}" title="${statusTitle}">${statusText}</span>
         </div>
       `;
-    });
+    }
     html += "</div>";
     body.innerHTML = html;
+
+    if (total > UI.MAX_VISIBLE_ROWS) {
+      UI.appendExpandFooter(body, {
+        statusText: this.state.showAllLut
+          ? `Showing all ${total} Pauli errors`
+          : `Showing ${maxRows} of ${total} Pauli errors`,
+        actions: [
+          {
+            label: this.state.showAllLut ? "Show fewer" : "Show all",
+            onClick: () => {
+              this.state.showAllLut = !this.state.showAllLut;
+              this._renderSyndromeTab();
+            },
+          },
+        ],
+      });
+    }
   }
 
   // Render Tab 2 (Generator): stabilizer generators and logical operators.
@@ -962,8 +991,12 @@ class QECCSimulator extends UIComponent {
       ...renderLogical(result.zBar, "Z"),
     ];
 
+    const total = allOps.length;
+    const maxRows = this.state.showAllGens ? total : Math.min(total, UI.MAX_VISIBLE_ROWS);
     let html = `<div class="qecc-list">`;
-    allOps.forEach((op, idx) => {
+
+    for (let idx = 0; idx < maxRows; idx++) {
+      const op = allOps[idx];
       html += `
         <div class="qecc-list-row">
           <span class="qecc-list-idx">${idx + 1}.</span>
@@ -971,9 +1004,26 @@ class QECCSimulator extends UIComponent {
           <span class="qecc-list-error">${op.pauliStr}</span>
         </div>
       `;
-    });
+    }
     html += "</div>";
     body.innerHTML = html;
+
+    if (total > UI.MAX_VISIBLE_ROWS) {
+      UI.appendExpandFooter(body, {
+        statusText: this.state.showAllGens
+          ? `Showing all ${total} operators`
+          : `Showing ${maxRows} of ${total} operators`,
+        actions: [
+          {
+            label: this.state.showAllGens ? "Show fewer" : "Show all",
+            onClick: () => {
+              this.state.showAllGens = !this.state.showAllGens;
+              this._renderGeneratorTab();
+            },
+          },
+        ],
+      });
+    }
   }
 
   // Clears the rendered analysis results and resets the pipeline UI.
@@ -1000,6 +1050,8 @@ class QECCSimulator extends UIComponent {
   // Displays an error message within the tool's error panel.
   _showError(msg) {
     this.state.analysisResult = null;
+    this.state.showAllLut = false;
+    this.state.showAllGens = false;
     this._clearResults();
     if (this.elements.hintEl) {
       this.elements.hintEl.innerHTML = msg;

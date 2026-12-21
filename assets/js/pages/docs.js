@@ -310,7 +310,7 @@ export const DocumentationPage = (() => {
               </ul>
 
               <div class="docs-tip">
-                <strong>Note:</strong> Circuit Builder caps registers at 10 qubits (2<sup>10</sup> = 1,024 amplitudes) to keep multi-shot trajectories and state-vector inspection responsive in the browser. Large outputs display 64 rows initially with footer controls to hide zero states or expand all rows.
+                <strong>Note:</strong> Circuit Builder caps registers at 10 qubits (2<sup>10</sup> = 1,024 amplitudes) to keep multi-shot trajectories and state-vector inspection responsive in the browser. Large outputs display 32 rows initially with footer controls to hide zero states or expand all rows.
               </div>
 
               <h3>Results Tabs &amp; Modes</h3>

@@ -1054,7 +1054,7 @@ export const QLDPCBlockModal = (() => {
       }
       const chipToggleHtml =
         code.n > CHIP_LIMIT
-          ? `<button type="button" class="qldpc-ghost-link qldpc-chips-toggle" id="qldpc-chips-toggle">${state.showAllChips ? "Show fewer" : `Show more (${code.n})`}</button>`
+          ? `<button type="button" class="ql-ghost-link qldpc-chips-toggle" id="qldpc-chips-toggle">${state.showAllChips ? "Show fewer" : `Show more (${code.n})`}</button>`
           : "";
 
       const initSyn = QLDPCDecoder.computeSyndrome(sups, state.errVec);

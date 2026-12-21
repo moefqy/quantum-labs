@@ -499,30 +499,30 @@ export function runEngineTests() {
     expect(ResultsPanel.formatBlochAngles(bell).compact).toBe("—°, —°");
   });
 
-  test("ResultsPanel.filterStateRows independently controls zero filtering and 64-row cap", () => {
+  test("ResultsPanel.filterStateRows independently controls zero filtering and 32-row cap", () => {
     // 256-state register with 100 non-zero entries (both Hide zeros and Show all/fewer apply)
     const rows = Array.from({ length: 256 }, (_, i) => ({
       index: i,
       isNonZero: i < 100,
     }));
 
-    // Default: zeros shown, capped at 64
+    // Default: zeros shown, capped at 32
     const def = ResultsPanel.filterStateRows(rows, { hideZeros: false, showAllRows: false });
-    expect(def.visible.length).toBe(64);
+    expect(def.visible.length).toBe(32);
     expect(def.hasZeros).toBe(true);
     expect(def.needsCap).toBe(true);
-    expect(def.statusText).toBe("Showing 64 of 256 states");
+    expect(def.statusText).toBe("Showing 32 of 256 states");
 
     // Show all with zeros still shown
     const allWithZeros = ResultsPanel.filterStateRows(rows, { hideZeros: false, showAllRows: true });
     expect(allWithZeros.visible.length).toBe(256);
     expect(allWithZeros.statusText).toBe("Showing all 256 states");
 
-    // Hide zeros, still capped at 64 of 100 non-zero
+    // Hide zeros, still capped at 32 of 100 non-zero
     const nzCapped = ResultsPanel.filterStateRows(rows, { hideZeros: true, showAllRows: false });
-    expect(nzCapped.visible.length).toBe(64);
+    expect(nzCapped.visible.length).toBe(32);
     expect(nzCapped.needsCap).toBe(true);
-    expect(nzCapped.statusText).toBe("Showing 64 of 100 non-zero");
+    expect(nzCapped.statusText).toBe("Showing 32 of 100 non-zero");
 
     // Hide zeros + Show all -> all 100 non-zero shown
     const nzAll = ResultsPanel.filterStateRows(rows, { hideZeros: true, showAllRows: true });

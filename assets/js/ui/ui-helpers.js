@@ -6,6 +6,7 @@ import { Icons } from "./ui-icons.js";
 export const UI = (() => {
   "use strict";
 
+  const MAX_VISIBLE_ROWS = 32;
   let activeExportKeyHandler = null;
 
   // HTML Generators
@@ -307,7 +308,46 @@ export const UI = (() => {
     return { open, close };
   }
 
+  // List Expand Footer
+  // Appends a sticky status and action footer ("Show all" / "Show fewer" / "Hide zeros") to a scrollable list panel.
+  function appendExpandFooter(container, { statusText, actions = [] }) {
+    if (!container || actions.length === 0) {
+      return;
+    }
+
+    const footer = document.createElement("div");
+    footer.className = "ql-expand-row";
+
+    const label = document.createElement("span");
+    label.textContent = statusText;
+    footer.appendChild(label);
+
+    const actionsEl = document.createElement("div");
+    actionsEl.className = "ql-expand-actions";
+
+    actions.forEach((action, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement("span");
+        sep.className = "ql-expand-sep";
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = "·";
+        actionsEl.appendChild(sep);
+      }
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ql-ghost-link";
+      btn.textContent = action.label;
+      btn.addEventListener("click", action.onClick);
+      actionsEl.appendChild(btn);
+    });
+
+    footer.appendChild(actionsEl);
+    container.appendChild(footer);
+  }
+
   return {
+    MAX_VISIBLE_ROWS,
     groupHeader,
     accordion,
     gateButton,
@@ -318,5 +358,6 @@ export const UI = (() => {
     bindSlider,
     showExportModal,
     createSubModal,
+    appendExpandFooter,
   };
 })();
