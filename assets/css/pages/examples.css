@@ -362,18 +362,14 @@
 
 /* Saved Circuits Count */
 .saved-circuits-count {
-  position: absolute;
-  top: -6px;
-  right: -8px;
-  background: var(--ember);
-  color: var(--bone);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
-  font-weight: 700;
-  border-radius: 999px;
-  padding: 1px 5px;
-  line-height: 1.4;
-  min-width: 16px;
-  text-align: center;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.9;
+}
+.saved-circuits-count:empty {
+  display: none;
 }
 
 /* Saved Circuit Modal */
